@@ -107,7 +107,7 @@ async def unit_metrics(
     today = utc_now().date()
     start, end = checked_range(start, end, today)
     org = await db.get_one(Organization, ctx.org_id)
-    ledger = await get_ledger(db, org.id, org.is_demo, start, end, today)
+    ledger = (await get_ledger(db, org.id, org.is_demo, start, end, today)).scoped(ctx.teams)
     total, rows = token_rates(ledger, group_by, start, end)
 
     def out(r: TokenRate) -> TokenRateOut:
@@ -126,7 +126,9 @@ async def unit_metrics(
         group_by=group_by,
         all_usage=out(total),
         tokens=[out(r) for r in rows],
-        tools=[_tool_out(t) for t in await _tools(db, org, start, end, today)],
+        tools=[]
+        if ctx.scoped  # seat tools are organization-wide
+        else [_tool_out(t) for t in await _tools(db, org, start, end, today)],
         method=UNIT_METHOD,
     )
 
@@ -303,7 +305,7 @@ async def estimate(ctx: Reader, db: DB, start: Start, end: End) -> EstimateOut:
     start, end = checked_range(start, end, today)
     org = await db.get_one(Organization, ctx.org_id)
     a, a_out = await _current(db, org)
-    tools = await _tools(db, org, start, end, today)
+    tools = [] if ctx.scoped else await _tools(db, org, start, end, today)
     data = "demo" if org.is_demo else "measured"
     if a is None:
         return EstimateOut(

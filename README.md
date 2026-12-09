@@ -3,7 +3,7 @@
 > *Know what every AI dollar buys.* One attributed, explainable USD ledger of spend across AI providers, models, seats and teams.
 > "Cairn" is a working codename (see `docs/phase-1/01-product-strategy.md` §9).
 
-**Status:** Phases 1–8 are on `main`. Phase 8 (ROI: measured unit costs, versioned assumptions, a clearly labelled estimate) is built and tested and awaits approval. Phase 6's gate still needs a pilot GitHub organization with real Copilot seat activity.
+**Status:** Phases 1–9 are on `main`. Phase 9 (Control: app registry, alert rules, team-lead scoping, budgets and the audit log in one place) is built and tested and awaits approval. Phase 6's gate still needs a pilot GitHub organization with real Copilot seat activity.
 
 ## Build progress
 
@@ -18,9 +18,13 @@ Cairn is built in 13 phases. Each one ends with tests and an approval gate (`doc
 | 5. Visibility + ingestion | Credential vault, OpenAI + Anthropic connectors, scheduled syncs, reconciliation, attribution rules, Visibility, Asset Graph, Integration Health | ✅ Approved (real accounts connected and reconciled; both had $0 spend) |
 | 6. Adoption | GitHub Copilot connector (seats + daily usage reports), active users, idle seats, adoption by department, feature, editor and model adoption, identity links | 🟡 On `main`, awaiting pilot org |
 | 7. Cost | Cost explorer and breakdowns, token split, change explanation, month-end forecast with backtest, anomalies, budgets, alerts (in-app + email), CSV export, manual and CSV subscriptions | ✅ Approved |
-| 8. ROI | Measured unit costs (per 1M tokens, per seat, per active user), versioned and audited assumptions, estimated value and break-even minutes, always labelled EST | 🟡 On `main`, awaiting approval |
-| 9–10 | Control, Optimization | Not started |
+| 8. ROI | Measured unit costs (per 1M tokens, per seat, per active user), versioned and audited assumptions, estimated value and break-even minutes, always labelled EST | ✅ Approved |
+| 9. Control | Budgets, AI app registry (approved / under review / not approved / retired), alert rules (which alerts fire and who is emailed), team leads limited to their teams' spend, role matrix, audit log | 🟡 On `main`, awaiting approval |
+| 10 | Optimization | Not started |
 | 11–13 | More integrations, testing and security hardening, production | Not started |
+
+**Phase 9 gate (proposed; the roadmap left it blank):** every Control change is role-checked and audited, and a
+team lead's spend views contain only their own teams. Guide: `docs/control.md`. Decisions: `docs/adr/0009-control.md`.
 
 **Phase 8 gate:** measured and estimated figures are separated everywhere: separate endpoints and
 evidence labels, every estimate input names its source, and tests check that unit metrics carry no
@@ -144,6 +148,15 @@ seat and GitHub reports no seat price, so it is not counted as spend. See `docs/
 
 Amounts are USD only: rows reported in another currency are left out and counted, never converted.
 
+## Control
+
+**Control** (`/app/control`) brings together budgets, the AI app registry (each app's status, linked to the
+integrations and subscriptions that show it in use, plus what is in your data but not yet registered), alert rules
+(which alerts fire and which roles are emailed, including spend on apps that are not approved and failing
+integrations), access (the role matrix and the teams each team lead sees) and the audit log. Team leads see spend
+only for their own teams. Cairn records decisions and alerts; it never blocks or changes anything at a provider.
+See `docs/control.md`.
+
 ## ROI
 
 **ROI** (`/app/roi`) shows measured unit costs (cost per 1M tokens, cost per seat and per active user)
@@ -153,12 +166,12 @@ default assumptions; each change is a new, audited version. See `docs/roi.md`.
 
 ## Cost, budgets and alerts
 
-**Cost** (`/app/cost`) has four tabs. *Explorer* shows spend by provider, model, department, team, project, API key,
+**Cost** (`/app/cost`) has three tabs (budgets moved to Control in Phase 9). *Explorer* shows spend by provider, model, department, team, project, API key,
 token type or tool, with the token split, why spend changed (volume, mix, price, new, stopped and seat effects that
-add up exactly), and a month-end forecast with its range and typical error. *Budgets*, *Subscriptions* (entered by
+add up exactly), and a month-end forecast with its range and typical error. *Subscriptions* (entered by
 hand or imported from CSV, spread evenly over each billing period) and *Anomalies* (with acknowledge and dismiss)
 complete it. The Overview uses the same numbers. After each sync, crossed budget thresholds, forecasts over budget
-and new anomalies raise an alert under the header bell, emailed to owners, admins and finance. In development the
+and new anomalies raise an alert under the header bell, emailed to the roles chosen in Control's alert rules. In development the
 emails land in Mailpit at http://localhost:8025 (see `.env.example`). Owners, admins and finance manage budgets,
 subscriptions and thresholds; exports are audited. See `docs/cost-and-alerts.md`.
 

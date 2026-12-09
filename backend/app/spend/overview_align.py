@@ -41,7 +41,16 @@ from app.tenancy.models import Organization
 BUDGET_ALERT = "Forecast is above this month's budget"
 
 
-async def align(db: AsyncSession, org: Organization, out: OverviewOut, today: date) -> OverviewOut:
+async def align(
+    db: AsyncSession,
+    org: Organization,
+    out: OverviewOut,
+    today: date,
+    teams: frozenset[str] | None = None,
+) -> OverviewOut:
+    """Recomputes the Overview's money from the ledger. With `teams` (a team lead), only those
+    teams' lines count, and the organization-wide parts (top movers, the organization budget,
+    org-level alerts) are left out."""
     if out.evidence == "none":
         return out
     start, end = out.start, out.end
@@ -50,6 +59,10 @@ async def align(db: AsyncSession, org: Organization, out: OverviewOut, today: da
     ledger = await get_ledger(
         db, org.id, org.is_demo, min(ps, month[0] - timedelta(HISTORY_DAYS)), month[1], today
     )
+    ledger = ledger.scoped(teams)
+    if teams is not None:
+        out.top_movers = []
+        out.alerts = []
     everything = Filters()
     current = in_range(ledger.lines, start, end, everything)
 
@@ -113,9 +126,11 @@ async def align(db: AsyncSession, org: Organization, out: OverviewOut, today: da
         )
     ).scalar_one_or_none()
     amount: Decimal | None = None
-    if configured is not None:
+    if teams is not None:
+        configured = None  # the organization budget is not a team's budget
+    elif configured is not None:
         amount = configured.amount
-    elif org.is_demo:
+    elif org.is_demo and teams is None:
         amount = demo.MONTHLY_BUDGET  # the demo's illustrative budget
     out.budget = (
         BudgetOut(

@@ -20,7 +20,14 @@ export type NavItem = {
   question: string;
   phase?: number;
   section?: "workspaces";
+  /** Organization-wide views a team lead cannot open (they see only their teams' spend). */
+  wholeOrg?: boolean;
 };
+
+/** The rail for a role: team leads do not get the organization-wide views. */
+export function navFor(role: string | undefined): NavItem[] {
+  return role === "team_lead" ? NAV.filter((n) => !n.wholeOrg) : NAV;
+}
 
 export const NAV: NavItem[] = [
   {
@@ -34,6 +41,7 @@ export const NAV: NavItem[] = [
     label: "Asset Graph",
     icon: Network,
     question: "How does spend flow from providers through keys and models to projects?",
+    wholeOrg: true,
   },
   {
     to: "/app/visibility",
@@ -41,6 +49,7 @@ export const NAV: NavItem[] = [
     icon: Boxes,
     question: "Which AI tools, models and keys are in use?",
     section: "workspaces",
+    wholeOrg: true,
   },
   {
     to: "/app/adoption",
@@ -67,8 +76,7 @@ export const NAV: NavItem[] = [
     to: "/app/control",
     label: "Control",
     icon: ShieldCheck,
-    question: "Which budgets, limits and approvals keep AI spend in check?",
-    phase: 9,
+    question: "Which budgets, approvals and alert rules keep AI spend in check?",
     section: "workspaces",
   },
   {

@@ -41,16 +41,29 @@ async def overview(ctx: Reader, db: DB, start: Start, end: End) -> OverviewOut:
         if start < today - timedelta(days=730):
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Demo data covers the last two years.")
         out = demo_overview(str(org.id), start, end, today, now)
-    return await align(db, org, out, today)
+    return await align(db, org, out, today, ctx.teams)
 
 
 @router.get("/inventory", response_model=InventoryOut)
 async def get_inventory(ctx: Reader, db: DB, start: Start, end: End) -> InventoryOut:
     start, end = checked_range(start, end, utc_now().date())
+    _whole_org_only(ctx)
     return await inventory(db, ctx.org_id, start, end)
 
 
 @router.get("/asset-graph", response_model=GraphOut)
 async def get_asset_graph(ctx: Reader, db: DB, start: Start, end: End) -> GraphOut:
     start, end = checked_range(start, end, utc_now().date())
+    _whole_org_only(ctx)
     return await asset_graph(db, ctx.org_id, start, end)
+
+
+def _whole_org_only(ctx: OrgContext) -> None:
+    """The inventory and asset graph show every key and project with its spend. A team lead
+    sees spend only for their own teams, so these organization-wide views are closed to them."""
+    if ctx.scoped:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "This view covers the whole organization. Team leads see their teams' spend in "
+            "Cost, ROI and the Overview.",
+        )

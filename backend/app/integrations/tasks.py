@@ -52,8 +52,8 @@ async def _sync(org_id: str, integration_id: str, trigger: str) -> str:
         try:
             async with _session() as db:
                 run = await run_sync(db, uuid.UUID(org_id), uuid.UUID(integration_id), trigger)
-                if run is not None and run.status == "succeeded":
-                    # New data: check budgets and anomalies. Never fails the sync.
+                if run is not None and run.status in ("succeeded", "failed"):
+                    # New data or a failure: check alert rules. Never fails the sync.
                     try:
                         await evaluate_alerts(db, uuid.UUID(org_id), datetime.now(UTC).date())
                     except Exception:

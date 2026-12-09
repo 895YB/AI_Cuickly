@@ -187,7 +187,8 @@ export function Table({
   caption?: string;
 }) {
   return (
-    <div className="overflow-x-auto">
+    // relative: keeps the sr-only header label inside the scroll box on narrow screens.
+    <div className="relative overflow-x-auto">
       <table className="w-full text-left text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="text-xs tracking-[0.08em] text-muted uppercase">

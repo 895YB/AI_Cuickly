@@ -20,7 +20,8 @@ are USD. Decisions are recorded in `docs/adr/0007-cost-budgets-alerts.md`.
 
 A budget covers the whole organization, a department, team, project, provider or model, monthly or quarterly, in USD.
 It alerts when spend crosses each threshold (default 50%, 80% and 100%), and optionally when the period's forecast runs
-over the budget. Owners, admins and finance members manage budgets.
+over the budget. Owners, admins and finance members manage budgets. Since Phase 9, budgets live in
+**Control → Budgets** (`/app/control`); old *Cost → Budgets* links redirect there.
 
 ## Subscriptions
 
@@ -42,9 +43,10 @@ amount by at least $50 and 10%. These thresholds can be changed per organization
 
 ## Alerts and email
 
-After each successful sync, Cairn checks budgets and the last three complete days for anomalies. Each event fires
-once. It appears under the bell in the header and is emailed to owners, admins and finance members (recipients in
-Bcc). The demo workspace never alerts or sends email.
+After each sync, Cairn checks budgets and the last three complete days for anomalies (and, since Phase 9, spend on
+apps marked Not approved and failing integrations). Each event fires once. It appears under the bell in the header
+and is emailed, recipients in Bcc, to the roles chosen in **Control → Alert rules** (by default owners, admins and
+finance). The demo workspace never alerts or sends email. See `docs/control.md`.
 
 Email settings (`.env`): `SMTP_HOST`, `SMTP_PORT`, `SMTP_STARTTLS`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`. With no
 host, email is off and alerts show `not_configured`. In development, Docker Compose runs **Mailpit**: set

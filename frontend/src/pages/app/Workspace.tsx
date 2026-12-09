@@ -3,11 +3,6 @@ import { PageHeader } from "../../components/ui.tsx";
 import { NAV } from "../../lib/nav.ts";
 
 const PLANS: Record<string, string[]> = {
-  "/app/control": [
-    "Budgets and limits per team and project",
-    "An app registry with approvals",
-    "Alert rules and role management",
-  ],
   "/app/optimization": [
     "Unused seats, duplicate tools and idle keys",
     "Cheaper model candidates, priced from your own usage",

@@ -16,9 +16,10 @@ from sqlalchemy import select
 
 from app.auth.deps import DB, CurrentAuth
 from app.auth.models import User
+from app.control.models import TeamScope
 from app.core.db import set_context
 from app.tenancy.models import Membership
-from app.tenancy.permissions import Permission, permissions_for
+from app.tenancy.permissions import Permission, Role, permissions_for
 
 
 @dataclass
@@ -27,10 +28,16 @@ class OrgContext:
     user: User
     membership: Membership
     permissions: frozenset[Permission]
+    # Teams whose spend this member may see; None means the whole organization.
+    teams: frozenset[str] | None = None
 
     @property
     def role(self) -> str:
         return self.membership.role
+
+    @property
+    def scoped(self) -> bool:
+        return self.teams is not None
 
 
 async def get_org_context(
@@ -54,11 +61,24 @@ async def get_org_context(
     if membership is None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "You are not a member of this organization.")
     await set_context(db, org_id=org_id)
+    teams = None
+    if membership.role == Role.TEAM_LEAD:
+        teams = frozenset(
+            str(t)
+            for t in (
+                await db.execute(
+                    select(TeamScope.team_id).where(
+                        TeamScope.org_id == org_id, TeamScope.user_id == auth.user.id
+                    )
+                )
+            ).scalars()
+        )
     return OrgContext(
         org_id=org_id,
         user=auth.user,
         membership=membership,
         permissions=permissions_for(membership.role),
+        teams=teams,
     )
 
 

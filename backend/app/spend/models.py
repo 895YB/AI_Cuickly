@@ -73,7 +73,9 @@ class AlertEvent(TimestampMixin, Base):
     __table_args__ = (
         UniqueConstraint("org_id", "dedup_key", name="uq_alert_events_dedup"),
         CheckConstraint(
-            "kind IN ('budget_threshold','budget_forecast','anomaly')", name="kind_valid"
+            "kind IN ('budget_threshold','budget_forecast','anomaly','unapproved_app',"
+            "'integration_failing')",
+            name="kind_valid",
         ),
         CheckConstraint(
             "severity IN ('info','warning','serious','critical')", name="severity_valid"

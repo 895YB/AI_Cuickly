@@ -635,3 +635,58 @@ export type RoiEstimate = {
   total_cost: string | null;
   scope: string;
 };
+
+// ---- Control (phase 9): the AI app registry, alert rules and team access.
+export type AppStatus = "approved" | "under_review" | "not_approved" | "retired";
+export type AppCategory =
+  "coding_assistant" | "chat_assistant" | "model_api" | "agent_platform" | "other";
+export type AppSource = {
+  kind: "integration" | "subscription" | "provider";
+  ref: string;
+  label: string;
+  spend: string | null;
+};
+export type AiApp = {
+  id: string;
+  name: string;
+  vendor: string;
+  category: AppCategory;
+  status: AppStatus;
+  owner_team_id: string | null;
+  owner_team: string | null;
+  url: string | null;
+  notes: string | null;
+  review_by: string | null;
+  review_overdue: boolean;
+  decision_note: string | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  sources: AppSource[];
+  spend: string | null;
+};
+export type AppRegistry = {
+  evidence: "measured" | "demo";
+  currency: "USD";
+  start: string;
+  end: string;
+  apps: AiApp[];
+  unregistered: AppSource[];
+  counts: Record<AppStatus | "unregistered", number>;
+};
+export type RuleRole = "owner" | "admin" | "finance" | "team_lead";
+export type AlertRuleItem = {
+  kind: string;
+  label: string;
+  description: string;
+  enabled: boolean;
+  email: boolean;
+  roles: RuleRole[];
+  allowed_roles: RuleRole[];
+  customized: boolean;
+};
+export type TeamRef = { id: string; name: string };
+export type ControlAccess = {
+  roles: { role: Role; description: string; permissions: string[] }[];
+  team_leads: { user_id: string; email: string; name: string | null; teams: TeamRef[] }[];
+  teams: TeamRef[];
+};

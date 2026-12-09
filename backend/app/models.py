@@ -3,6 +3,7 @@
 from app.adoption.models import IdentityLink, Seat, UserActivityDaily
 from app.audit.models import AuditLog
 from app.auth.models import User, UserSession
+from app.control.models import AiApp, AiAppSource, AlertRule, TeamScope
 from app.directory.models import Department, Person, Project, Team
 from app.integrations.models import (
     AttributionRule,
@@ -26,7 +27,10 @@ from app.spend.models import (
 from app.tenancy.models import Invitation, Membership, Organization
 
 __all__ = [
+    "AiApp",
+    "AiAppSource",
     "AlertEvent",
+    "AlertRule",
     "AnomalyReview",
     "AttributionRule",
     "AuditLog",
@@ -50,6 +54,7 @@ __all__ = [
     "SubscriptionTerm",
     "SyncRun",
     "Team",
+    "TeamScope",
     "UsageFact",
     "User",
     "UserActivityDaily",

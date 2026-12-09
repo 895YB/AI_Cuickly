@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 
 from app.audit import service as audit
 from app.auth.deps import DB
+from app.control.rules import visible_budget
 from app.directory.models import Department, Project, Team
 from app.insights.overview import previous_period, utc_now
 from app.insights.router import End, Start, checked_range
@@ -31,6 +32,7 @@ from app.spend.ledger import (
     demo_provider_label,
     get_ledger,
     key_of,
+    load_directory,
 )
 from app.spend.models import AlertEvent, AnomalyReview, Budget, SpendSettings
 from app.spend.service import (
@@ -84,7 +86,16 @@ FiltersQ = Annotated[Filters, Depends(filters_dep)]
 
 async def _ledger(db: DB, ctx: OrgContext, start: date, end: date, today: date) -> Ledger:
     org = await db.get_one(Organization, ctx.org_id)
-    return await get_ledger(db, ctx.org_id, org.is_demo, start, end, today)
+    ledger = await get_ledger(db, ctx.org_id, org.is_demo, start, end, today)
+    return ledger.scoped(ctx.teams)  # team leads: only their teams' lines
+
+
+async def _visible(db: DB, ctx: OrgContext, budgets: list[Budget]) -> list[Budget]:
+    """Team leads see only budgets for one of their teams (team, or a project of the team)."""
+    if ctx.teams is None:
+        return budgets
+    directory = await load_directory(db, ctx.org_id)
+    return [b for b in budgets if visible_budget(b, directory, ctx.teams)]
 
 
 def _today() -> date:
@@ -367,12 +378,16 @@ async def summary(ctx: Reader, db: DB, start: Start, end: End) -> SummaryOut:
     start, end = checked_range(start, end, today)
     ps, pe = previous_period(start, end)
     month = month_bounds(today)
-    budgets = list(
-        (
-            await db.execute(
-                select(Budget).where(Budget.org_id == ctx.org_id).order_by(Budget.created_at)
-            )
-        ).scalars()
+    budgets = await _visible(
+        db,
+        ctx,
+        list(
+            (
+                await db.execute(
+                    select(Budget).where(Budget.org_id == ctx.org_id).order_by(Budget.created_at)
+                )
+            ).scalars()
+        ),
     )
     periods = [budget_period(b, today) for b in budgets] + [month]
     window_start = min([ps, *(p[0] - timedelta(HISTORY_DAYS) for p in periods)])
@@ -800,7 +815,7 @@ async def list_budgets(ctx: Reader, db: DB) -> list[BudgetOut]:
             )
         ).scalars()
     )
-    return await _budgets_out(db, ctx, budgets, _today())
+    return await _budgets_out(db, ctx, await _visible(db, ctx, budgets), _today())
 
 
 @router.post("/budgets", response_model=BudgetOut, status_code=status.HTTP_201_CREATED)
@@ -888,16 +903,20 @@ class AlertsOut(BaseModel):
 @router.get("/alerts", response_model=AlertsOut)
 async def list_alerts(ctx: Reader, db: DB, state: Literal["open", "all"] = "open") -> AlertsOut:
     query = select(AlertEvent).where(AlertEvent.org_id == ctx.org_id)
+    count = select(func.count()).where(
+        AlertEvent.org_id == ctx.org_id, AlertEvent.acknowledged_at.is_(None)
+    )
+    if ctx.teams is not None:  # team leads: alerts about their teams' budgets only
+        all_budgets = list(
+            (await db.execute(select(Budget).where(Budget.org_id == ctx.org_id))).scalars()
+        )
+        ids = [b.id for b in await _visible(db, ctx, all_budgets)]
+        query = query.where(AlertEvent.budget_id.in_(ids))
+        count = count.where(AlertEvent.budget_id.in_(ids))
     if state == "open":
         query = query.where(AlertEvent.acknowledged_at.is_(None))
     items = (await db.execute(query.order_by(AlertEvent.created_at.desc()).limit(100))).scalars()
-    open_count = (
-        await db.execute(
-            select(func.count()).where(
-                AlertEvent.org_id == ctx.org_id, AlertEvent.acknowledged_at.is_(None)
-            )
-        )
-    ).scalar_one()
+    open_count = (await db.execute(count)).scalar_one()
     return AlertsOut(
         open=open_count,
         items=[AlertOut.model_validate(e, from_attributes=True) for e in items],

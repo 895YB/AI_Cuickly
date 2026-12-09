@@ -18,7 +18,8 @@ function describe(entry: AuditEntry): string {
   return label ? String(label) : (entry.target_id ?? "");
 }
 
-export function AuditLog() {
+/** The audit log page; `embedded` drops the page header (used as a Control tab). */
+export function AuditLog({ embedded = false }: { embedded?: boolean }) {
   const pages = useInfiniteQuery({
     queryKey: ["audit"],
     initialPageParam: null as string | null,
@@ -31,10 +32,16 @@ export function AuditLog() {
   const entries = pages.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <div className="flex max-w-5xl flex-col gap-6">
-      <PageHeader
-        title="Audit log"
-        question="Who changed what, and when? Entries cannot be edited or deleted."
-      />
+      {embedded ? (
+        <p className="text-sm text-muted">
+          Who changed what, and when. Entries cannot be edited or deleted.
+        </p>
+      ) : (
+        <PageHeader
+          title="Audit log"
+          question="Who changed what, and when? Entries cannot be edited or deleted."
+        />
+      )}
       <ErrorNote error={pages.error} />
       {pages.isPending ? (
         <Loading />

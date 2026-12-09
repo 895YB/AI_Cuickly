@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { TeamScopeNote } from "../../components/TeamScopeNote.tsx";
 import { Link } from "react-router";
 import {
   ChartFrame,
@@ -50,6 +51,7 @@ export function Overview() {
         question={QUESTION}
         chips={isDemo ? <EvidenceChip evidence="demo" /> : undefined}
       />
+      <TeamScopeNote />
       {query.isPending ? (
         <OverviewSkeleton />
       ) : query.isError && !data ? (

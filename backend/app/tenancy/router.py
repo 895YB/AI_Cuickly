@@ -6,12 +6,13 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.audit import service as audit
 from app.auth.deps import DB, CurrentAuth
 from app.auth.models import User
+from app.control.models import TeamScope
 from app.core.config import Settings, get_settings
 from app.core.db import set_context
 from app.core.ratelimit import enforce_rate_limit
@@ -295,6 +296,12 @@ async def update_member(
     if member.role == Role.OWNER and body.role != "owner" and await _owner_count(db) <= 1:
         raise HTTPException(status.HTTP_409_CONFLICT, "An organization needs at least one owner.")
     before = {"role": member.role}
+    if body.role != "team_lead":  # team scopes only mean something for team leads
+        await db.execute(
+            delete(TeamScope).where(
+                TeamScope.org_id == member.org_id, TeamScope.user_id == member.user_id
+            )
+        )
     member.role = body.role
     audit.record(
         db,

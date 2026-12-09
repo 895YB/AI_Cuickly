@@ -83,6 +83,9 @@ class Line:
     tool: str  # provider name for usage, subscription name for subscriptions
     cost: Decimal
     units: Decimal = ZERO  # seat-days for subscription lines
+    # Where the line came from: the integration ID for synced usage, the subscription ID for
+    # subscriptions; None for demo usage (the app registry links demo usage by provider).
+    ref: str | None = None
 
 
 @dataclass(frozen=True)
@@ -119,6 +122,20 @@ class Ledger:
     tokens: list[TokenLine]
     directory: Directory
     evidence: str  # measured | demo
+
+    def scoped(self, teams: frozenset[str] | None) -> Ledger:
+        """Only the lines owned by these teams (None: the whole organization). Unattributed
+        lines belong to no team, so a team-scoped reader never sees them."""
+        if teams is None:
+            return self
+        return Ledger(
+            self.start,
+            self.end,
+            [x for x in self.lines if x.team_id in teams],
+            [t for t in self.tokens if t.team_id in teams],
+            self.directory,
+            self.evidence,
+        )
 
     def label(self, dimension: str, key: str | None) -> str:
         if key is None:
@@ -263,6 +280,7 @@ def subscription_lines(
                     tool=subscription.name,
                     cost=cost,
                     units=Decimal(term.quantity),
+                    ref=str(subscription.id),
                 )
             )
         day += timedelta(1)
@@ -313,9 +331,19 @@ async def load_ledger(db: AsyncSession, org_id: uuid.UUID, start: date, end: dat
     }
     window = (UsageFact.org_id == org_id, UsageFact.day >= start, UsageFact.day <= end)
     lines: list[Line] = []
-    for day, provider, model, line_item, project_id, key_id, cost in await db.execute(
+    for (
+        day,
+        integration_id,
+        provider,
+        model,
+        line_item,
+        project_id,
+        key_id,
+        cost,
+    ) in await db.execute(
         select(
             UsageFact.day,
+            UsageFact.integration_id,
             UsageFact.provider,
             UsageFact.model,
             UsageFact.line_item,
@@ -326,6 +354,7 @@ async def load_ledger(db: AsyncSession, org_id: uuid.UUID, start: date, end: dat
         .where(*window, UsageFact.kind == "cost")
         .group_by(
             UsageFact.day,
+            UsageFact.integration_id,
             UsageFact.provider,
             UsageFact.model,
             UsageFact.line_item,
@@ -350,6 +379,7 @@ async def load_ledger(db: AsyncSession, org_id: uuid.UUID, start: date, end: dat
                 api_key=keys.get(key_id) if key_id else None,
                 tool=PROVIDER_NAMES.get(provider, provider),
                 cost=Decimal(cost),
+                ref=str(integration_id),
             )
         )
     tokens: list[TokenLine] = []

@@ -1,22 +1,31 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
 import { EvidenceChip } from "../../../components/chips.tsx";
 import { TabPanel, Tabs } from "../../../components/Tabs.tsx";
 import { ErrorNote, Skeleton } from "../../../components/states.tsx";
 import { Button, PageHeader } from "../../../components/ui.tsx";
 import { api, download, type SpendSummary } from "../../../lib/api.ts";
 import { NAV } from "../../../lib/nav.ts";
+import { TeamScopeNote } from "../../../components/TeamScopeNote.tsx";
 import { useDateRange } from "../../../lib/useDateRange.ts";
 import { Anomalies } from "./Anomalies.tsx";
-import { Budgets } from "./Budgets.tsx";
 import { Explorer, type Source } from "./Explorer.tsx";
 import { Subscriptions } from "./Subscriptions.tsx";
 
 const QUESTION = NAV.find((n) => n.to === "/app/cost")?.question ?? "";
-const TABS = ["explorer", "budgets", "subscriptions", "anomalies"] as const;
+const TABS = ["explorer", "subscriptions", "anomalies"] as const;
 type Tab = (typeof TABS)[number];
 
 export function Cost() {
+  const [params] = useSearchParams();
+  if (params.get("tab") === "budgets") {
+    // Budgets moved to Control (phase 9); older links and alert emails still point here.
+    return <Navigate to={`/app/control?${params.toString()}`} replace />;
+  }
+  return <CostPage />;
+}
+
+function CostPage() {
   const { range } = useDateRange();
   const [params, setParams] = useSearchParams();
   const raw = params.get("tab");
@@ -66,7 +75,8 @@ export function Cost() {
         }
       />
       <ErrorNote error={exportCsv.error} />
-      <div>
+      <TeamScopeNote />
+      <div className="min-w-0">
         <Tabs
           label="Cost views"
           idPrefix="cost"
@@ -74,7 +84,6 @@ export function Cost() {
           onChange={setTab}
           tabs={[
             { id: "explorer", label: "Explorer" },
-            { id: "budgets", label: `Budgets${data ? ` (${data.budgets.length})` : ""}` },
             { id: "subscriptions", label: "Subscriptions" },
             {
               id: "anomalies",
@@ -93,8 +102,6 @@ export function Cost() {
           ) : data ? (
             tab === "explorer" ? (
               <Explorer summary={data} refreshing={summary.isPlaceholderData} />
-            ) : tab === "budgets" ? (
-              <Budgets evidence={data.evidence} />
             ) : tab === "subscriptions" ? (
               <Subscriptions evidence={data.evidence} />
             ) : (

@@ -1,6 +1,7 @@
 /** ROI, thin and honest: measured unit costs first, then a clearly separate estimate whose
  * every input says whether it was measured, assumed or entered. */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { TeamScopeNote } from "../../../components/TeamScopeNote.tsx";
 import { useState } from "react";
 import { Link } from "react-router";
 import { StatTile } from "../../../charts/index.ts";
@@ -69,6 +70,7 @@ export function Roi() {
         question={QUESTION}
         chips={demo ? <EvidenceChip evidence="demo" /> : undefined}
       />
+      <TeamScopeNote />
       <p className="max-w-3xl text-sm text-muted">
         Measured figures come from synced usage and activity and the prices you entered. Estimated
         figures also depend on assumptions you set, and every one is marked <Chip>EST</Chip>. The
@@ -111,7 +113,7 @@ function Measured({
         <Empty
           title="No usage in this range"
           action={
-            <Link className="text-sm text-accent underline" to="/app/integrations">
+            <Link className="text-sm text-accent-text underline" to="/app/integrations">
               Connect a provider
             </Link>
           }
@@ -204,7 +206,10 @@ function Measured({
                       {t.cost === null && (
                         <p className="text-xs text-muted">
                           No price yet.{" "}
-                          <Link className="text-accent underline" to="/app/cost?tab=subscriptions">
+                          <Link
+                            className="text-accent-text underline"
+                            to="/app/cost?tab=subscriptions"
+                          >
                             Link a subscription
                           </Link>{" "}
                           to this tool.

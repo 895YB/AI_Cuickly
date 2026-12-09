@@ -12,6 +12,7 @@ from app.adoption.router import router as adoption_router
 from app.api import health
 from app.audit.router import router as audit_router
 from app.auth.router import router as auth_router
+from app.control.router import router as control_router
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers, problem
 from app.core.logging import configure_logging, get_logger
@@ -111,6 +112,7 @@ def create_app() -> FastAPI:
     app.include_router(spend_router)
     app.include_router(subscriptions_router)
     app.include_router(roi_router)
+    app.include_router(control_router)
     app.include_router(marketing_router)
     app.include_router(audit_router)
     return app

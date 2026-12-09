@@ -27,6 +27,8 @@ class Permission(StrEnum):
     INTEGRATIONS_WRITE = "integrations:write"
     # Budgets, subscriptions, anomaly reviews and thresholds (Phase 7).
     SPEND_WRITE = "spend:write"
+    # The AI app registry: approve, review or reject apps (Phase 9).
+    APPS_WRITE = "apps:write"
 
 
 P = Permission
@@ -43,8 +45,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
             P.SPEND_WRITE,
         }
     ),
-    # Team scoping (which teams a lead can see) needs a lead-to-team mapping: Phase 9
-    # (role management). Until then team leads read the whole organization, as viewers do.
+    # Team leads see spend only for the teams assigned to them (team_scopes); see
+    # OrgContext.teams. Everything else they read is organization-wide, as for viewers.
     Role.TEAM_LEAD: frozenset({P.ORG_READ, P.MEMBERS_READ, P.DIRECTORY_READ}),
     Role.VIEWER: frozenset({P.ORG_READ, P.DIRECTORY_READ}),
 }
@@ -55,7 +57,8 @@ ROLE_DESCRIPTIONS: dict[Role, str] = {
     Role.FINANCE: "Read access to the organization, members, directory, audit log and "
     "integration health (never credentials); manages budgets, subscriptions, alerts and "
     "ROI assumptions.",
-    Role.TEAM_LEAD: "Read access to the organization, members and directory.",
+    Role.TEAM_LEAD: "Read access to the organization, members and directory; sees spend "
+    "only for the teams assigned to them.",
     Role.VIEWER: "Read access to the organization and directory.",
 }
 

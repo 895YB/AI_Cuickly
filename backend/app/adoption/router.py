@@ -36,7 +36,10 @@ async def get_adoption(ctx: Reader, db: DB, start: Start, end: End) -> AdoptionO
         return demo_adoption(str(org.id), start, end, today)
     # Who holds a seat and who is idle is personal data: only for roles that see members.
     show_people = Permission.MEMBERS_READ in ctx.permissions
-    return await measured_adoption(db, ctx.org_id, start, end, today, now, show_people=show_people)
+    out = await measured_adoption(db, ctx.org_id, start, end, today, now, show_people=show_people)
+    if ctx.scoped:  # API model spend is organization-wide; team leads see their teams in Cost
+        out.api_models = []
+    return out
 
 
 class LinkCreate(BaseModel):

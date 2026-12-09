@@ -22,7 +22,7 @@ import { Button } from "../../components/ui.tsx";
 import { StatusChip } from "../../components/chips.tsx";
 import { ROLE_LABELS, api, type Health, type Integration, type Person } from "../../lib/api.ts";
 import { rangeSearch } from "../../lib/dateRange.ts";
-import { NAV } from "../../lib/nav.ts";
+import { NAV, navFor } from "../../lib/nav.ts";
 import { can } from "../../lib/permissions.ts";
 import { useSession } from "../../lib/sessionContext.ts";
 import { getTheme, saveTheme, type Theme } from "../../lib/theme.ts";
@@ -30,6 +30,7 @@ import { timeAgo } from "../../lib/time.ts";
 import { useOpenDemo } from "../../lib/useOpenDemo.ts";
 
 const RAIL_KEY = "cairn.railCollapsed";
+const TOP = new Set(["/app/overview", "/app/graph"]);
 
 /** Signed-in area: requires a session and an organization. */
 export function AppLayout() {
@@ -65,11 +66,12 @@ export function AppLayout() {
   }, []);
 
   const role = session.currentOrg?.role;
+  const nav = navFor(role);
   const keep = rangeSearch(params);
   const go = useCallback((to: string) => navigate(`${to}${keep}`), [navigate, keep]);
 
   const commands = useMemo<Command[]>(() => {
-    const list: Command[] = NAV.map((n) => ({
+    const list: Command[] = navFor(role).map((n) => ({
       id: `page:${n.to}`,
       label: n.label,
       group: "Pages",
@@ -212,19 +214,15 @@ export function AppLayout() {
           {!collapsed && <span className="text-sm font-semibold tracking-wide">Cairn</span>}
         </div>
         <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5 overflow-y-auto">
-          {NAV.filter((n) => !n.section)
-            .slice(0, 2)
-            .map(railItem)}
+          {nav.filter((n) => !n.section && TOP.has(n.to)).map(railItem)}
           {!collapsed ? (
             <p className="eyebrow mt-4 mb-1 px-2">Workspaces</p>
           ) : (
             <hr className="my-3 border-line" />
           )}
-          {NAV.filter((n) => n.section === "workspaces").map(railItem)}
+          {nav.filter((n) => n.section === "workspaces").map(railItem)}
           <div className="mt-4" />
-          {NAV.filter((n) => !n.section)
-            .slice(2)
-            .map(railItem)}
+          {nav.filter((n) => !n.section && !TOP.has(n.to)).map(railItem)}
         </nav>
         <button
           type="button"

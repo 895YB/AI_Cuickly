@@ -8,7 +8,8 @@ export type UiPermission =
   | "audit:read"
   | "integrations:read"
   | "integrations:write"
-  | "spend:write";
+  | "spend:write"
+  | "apps:write";
 
 const ADMIN: UiPermission[] = [
   "org:write",
@@ -19,6 +20,7 @@ const ADMIN: UiPermission[] = [
   "integrations:read",
   "integrations:write",
   "spend:write",
+  "apps:write",
 ];
 
 const ROLE_PERMISSIONS: Record<string, UiPermission[]> = {

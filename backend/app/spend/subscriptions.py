@@ -35,7 +35,7 @@ from app.auth.deps import DB
 from app.directory.models import Department, Project, Team
 from app.insights.overview import utc_now
 from app.integrations.models import Integration
-from app.spend.ledger import demo_directory, demo_subscriptions
+from app.spend.ledger import demo_directory, demo_subscriptions, load_directory
 from app.spend.models import Subscription, SubscriptionTerm
 from app.spend.service import usd
 from app.tenancy.deps import OrgContext, require
@@ -274,6 +274,15 @@ async def list_subscriptions(ctx: Reader, db: DB) -> list[SubscriptionOut]:
         ).scalars()
     )
     org = await db.get_one(Organization, ctx.org_id)
+    if ctx.teams is not None:  # team leads: subscriptions owned by one of their teams
+        directory = await load_directory(db, ctx.org_id)
+
+        def team_of(s: Subscription) -> str | None:
+            if s.team_id:
+                return str(s.team_id)
+            return directory.project_team.get(str(s.project_id)) if s.project_id else None
+
+        subs = [s for s in subs if team_of(s) in ctx.teams]
     if not org.is_demo:
         return await _out(db, ctx.org_id, subs)
     generated = demo_subscriptions(utc_now().date())
