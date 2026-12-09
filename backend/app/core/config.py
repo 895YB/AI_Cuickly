@@ -67,6 +67,16 @@ class Settings(BaseSettings):
     # Days re-fetched before the last synced day, because providers revise recent figures.
     sync_overlap_days: int = 3
 
+    # --- Email alerts (Phase 7) ---
+    # Any SMTP service works (Postmark, SES, ...). With no host, alerts stay in-app only and
+    # each alert records that email is not configured. Local development uses Mailpit.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_starttls: bool = True
+    smtp_from: str = "Cairn alerts <alerts@localhost>"
+
     # Seconds each readiness dependency check may take before it counts as failed.
     readiness_timeout_s: float = 2.0
 

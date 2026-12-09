@@ -106,9 +106,9 @@ describe("App shell", () => {
 
   it("shows honest placeholders for workspaces that are not built", async () => {
     mockApi({ "GET /api/v1/me": { status: 200, body: ME_OWNER } });
-    renderWithProviders(<App />, { route: "/app/cost" });
-    expect(await screen.findByText("Cost is not built yet")).toBeInTheDocument();
-    expect(screen.getByText(/phase 7/)).toBeInTheDocument();
+    renderWithProviders(<App />, { route: "/app/roi" });
+    expect(await screen.findByText("ROI is not built yet")).toBeInTheDocument();
+    expect(screen.getByText(/phase 8/)).toBeInTheDocument();
   });
 
   it("switches to the paper theme and remembers it", async () => {

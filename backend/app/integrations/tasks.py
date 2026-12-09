@@ -13,6 +13,7 @@ import asyncio
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 import structlog
 from redis.asyncio import Redis
@@ -23,6 +24,7 @@ from sqlalchemy.pool import NullPool
 import app.models  # noqa: F401  (registers every table, so foreign keys resolve in the worker)
 from app.core.config import get_settings
 from app.integrations.sync import run_sync
+from app.spend.alerts import evaluate as evaluate_alerts
 from app.worker.celery_app import celery_app
 
 log = structlog.get_logger(__name__)
@@ -50,6 +52,12 @@ async def _sync(org_id: str, integration_id: str, trigger: str) -> str:
         try:
             async with _session() as db:
                 run = await run_sync(db, uuid.UUID(org_id), uuid.UUID(integration_id), trigger)
+                if run is not None and run.status == "succeeded":
+                    # New data: check budgets and anomalies. Never fails the sync.
+                    try:
+                        await evaluate_alerts(db, uuid.UUID(org_id), datetime.now(UTC).date())
+                    except Exception:
+                        log.exception("alert evaluation failed", org_id=org_id)
             return run.status if run else "skipped: not active"
         finally:
             await redis.delete(lock)

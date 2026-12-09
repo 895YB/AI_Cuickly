@@ -3,7 +3,7 @@
 > *Know what every AI dollar buys.* One attributed, explainable USD ledger of spend across AI providers, models, seats and teams.
 > "Cairn" is a working codename (see `docs/phase-1/01-product-strategy.md` §9).
 
-**Status:** Phases 1–6 are on `main`. Phase 6 (Adoption and the GitHub Copilot connector) is built and tested against a GitHub-shaped fake; its gate needs a pilot GitHub organization with real Copilot seat activity.
+**Status:** Phases 1–7 are on `main`. Phase 7 (Cost: explorer, change explanation, forecast, anomalies, budgets, alerts, subscriptions) is built and tested and awaits approval. Phase 6's gate still needs a pilot GitHub organization with real Copilot seat activity.
 
 ## Build progress
 
@@ -17,8 +17,14 @@ Cairn is built in 13 phases. Each one ends with tests and an approval gate (`doc
 | 4. Design system & dashboard | Tokens, themes, components, chart kit, app shell, ⌘K, Overview on demo data, marketing homepage | ✅ Approved |
 | 5. Visibility + ingestion | Credential vault, OpenAI + Anthropic connectors, scheduled syncs, reconciliation, attribution rules, Visibility, Asset Graph, Integration Health | ✅ Approved (real accounts connected and reconciled; both had $0 spend) |
 | 6. Adoption | GitHub Copilot connector (seats + daily usage reports), active users, idle seats, adoption by department, feature, editor and model adoption, identity links | 🟡 On `main`, awaiting pilot org |
-| 7–10 | Cost, ROI, Control, Optimization | Not started |
+| 7. Cost | Cost explorer and breakdowns, token split, change explanation, month-end forecast with backtest, anomalies, budgets, alerts (in-app + email), CSV export, manual and CSV subscriptions | 🟡 On `main`, awaiting approval |
+| 8–10 | ROI, Control, Optimization | Not started |
 | 11–13 | More integrations, testing and security hardening, production | Not started |
+
+**Phase 7 gate:** the change explanation's effects sum exactly to the change (Hypothesis property test, 3,000 cases),
+and the forecast backtest is reported in `docs/phase-7/forecast-backtest.md`: month-end error 1.1–1.3% on the demo data,
+1.2–7.1% on synthetic series (demo and synthetic data only, labelled as such). Guide: `docs/cost-and-alerts.md`.
+Decisions: `docs/adr/0007-cost-budgets-alerts.md`.
 
 **Phase 6 gate:** a pilot GitHub organization shows real seat activity: seats match GitHub's billing page and idle seats
 match GitHub's last-activity dates (`docs/integrations.md` → *Checking adoption*). Decisions:
@@ -132,6 +138,17 @@ idle seats (30+ days) with their evidence, and adoption by department, feature, 
 seat and GitHub reports no seat price, so it is not counted as spend. See `docs/integrations.md`.
 
 Amounts are USD only: rows reported in another currency are left out and counted, never converted.
+
+## Cost, budgets and alerts
+
+**Cost** (`/app/cost`) has four tabs. *Explorer* shows spend by provider, model, department, team, project, API key,
+token type or tool, with the token split, why spend changed (volume, mix, price, new, stopped and seat effects that
+add up exactly), and a month-end forecast with its range and typical error. *Budgets*, *Subscriptions* (entered by
+hand or imported from CSV, spread evenly over each billing period) and *Anomalies* (with acknowledge and dismiss)
+complete it. The Overview uses the same numbers. After each sync, crossed budget thresholds, forecasts over budget
+and new anomalies raise an alert under the header bell, emailed to owners, admins and finance. In development the
+emails land in Mailpit at http://localhost:8025 (see `.env.example`). Owners, admins and finance manage budgets,
+subscriptions and thresholds; exports are audited. See `docs/cost-and-alerts.md`.
 
 ## Homepage and production build
 

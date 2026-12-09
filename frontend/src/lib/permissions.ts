@@ -7,7 +7,8 @@ export type UiPermission =
   | "directory:write"
   | "audit:read"
   | "integrations:read"
-  | "integrations:write";
+  | "integrations:write"
+  | "spend:write";
 
 const ADMIN: UiPermission[] = [
   "org:write",
@@ -17,12 +18,13 @@ const ADMIN: UiPermission[] = [
   "audit:read",
   "integrations:read",
   "integrations:write",
+  "spend:write",
 ];
 
 const ROLE_PERMISSIONS: Record<string, UiPermission[]> = {
   owner: ADMIN,
   admin: ADMIN,
-  finance: ["members:read", "audit:read", "integrations:read"],
+  finance: ["members:read", "audit:read", "integrations:read", "spend:write"],
   team_lead: ["members:read"],
   viewer: [],
 };

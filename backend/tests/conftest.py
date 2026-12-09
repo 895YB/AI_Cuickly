@@ -21,8 +21,13 @@ import asyncpg
 import fakeredis
 import httpx
 import pytest
+from hypothesis import settings as hypothesis_settings
 
 from app.main import create_app
+
+# Property tests: no on-disk example database (the container's /app is read-only for it).
+hypothesis_settings.register_profile("cairn", database=None)
+hypothesis_settings.load_profile("cairn")
 
 TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 TEST_MIGRATION_DATABASE_URL = os.environ.get("TEST_MIGRATION_DATABASE_URL")
@@ -87,6 +92,7 @@ async def db(migrated: None, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[N
     from app.core.db import get_engine, get_sessionmaker
 
     monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL or "")
+    monkeypatch.setenv("SMTP_HOST", "")  # tests never send real email, even to a dev catcher
     for cached in (get_settings, get_engine, get_sessionmaker):
         cached.cache_clear()
     yield
@@ -95,7 +101,21 @@ async def db(migrated: None, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[N
         cached.cache_clear()
     conn = await asyncpg.connect(plain_url(TEST_MIGRATION_DATABASE_URL or ""))
     try:
-        await conn.execute("TRUNCATE users, organizations CASCADE")
+        # DELETE, not TRUNCATE: TRUNCATE syncs every table's files to disk, which on Docker
+        # Desktop's virtual disk costs seconds per test. Foreign-key triggers are off for this
+        # one transaction (the owner role may do that), so the order does not matter.
+        await conn.execute("""
+            DO $$
+            DECLARE t text;
+            BEGIN
+                SET LOCAL session_replication_role = replica;
+                FOR t IN SELECT tablename FROM pg_tables
+                         WHERE schemaname = 'public' AND tablename <> 'alembic_version'
+                LOOP
+                    EXECUTE format('DELETE FROM %I', t);
+                END LOOP;
+            END $$;
+        """)
     finally:
         await conn.close()
 

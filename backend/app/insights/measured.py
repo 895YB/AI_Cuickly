@@ -222,7 +222,7 @@ async def measured_overview(
     current = await _model_periods(db, org_id, start, end)
     previous = await _model_periods(db, org_id, ps, pe)
     e = explain(previous, current)
-    effects = {"volume": e.volume, "mix": e.mix, "price": e.price, "new": e.new}
+    effects = e.effects()
 
     attributed = (
         await db.execute(
@@ -297,6 +297,8 @@ async def measured_overview(
             mix=_usd(e.mix),
             price=_usd(e.price),
             new=_usd(e.new),
+            discontinued=_usd(e.discontinued),
+            seats=_usd(e.seats_count + e.seats_price),
             sentence=_sentence(e.previous, e.current, effects, days_n),
         ),
         top_movers=[

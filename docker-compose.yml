@@ -18,6 +18,12 @@ x-backend: &backend
     redis: { condition: service_healthy }
 
 services:
+  # Development mail catcher: alert emails land here, never in a real inbox.
+  # Web UI: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports: ["127.0.0.1:8025:8025"]
+
   postgres:
     image: postgres:16-alpine
     environment:

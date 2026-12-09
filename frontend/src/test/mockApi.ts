@@ -20,7 +20,9 @@ export function mockApi(
     const headers = (init?.headers ?? {}) as Record<string, string>;
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : init?.body;
     calls.push({ method, path: url.pathname + url.search, headers, body });
-    const route = routes[key];
+    // The header's alerts bell asks on every app page; tests that care mock it themselves.
+    const route =
+      routes[key] ?? (key === "GET /api/v1/alerts" ? { status: 200, body: NO_ALERTS } : undefined);
     if (!route) throw new Error(`Unmocked request: ${key}`);
     const result = typeof route === "function" ? route(init) : route;
     if (result.status === 204) return new Response(null, { status: 204 });
@@ -28,6 +30,8 @@ export function mockApi(
   });
   return calls;
 }
+
+const NO_ALERTS = { open: 0, items: [] };
 
 export const ME_OWNER = {
   id: "u1",

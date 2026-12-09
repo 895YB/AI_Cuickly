@@ -173,8 +173,10 @@ export type Overview = {
     low: string;
     high: string;
     method: string;
+    band?: ForecastBand | null;
+    mape_pct?: string | null;
   } | null;
-  budget: { month: string; amount: string; month_to_date: string } | null;
+  budget: { month: string; amount: string; month_to_date: string; illustrative?: boolean } | null;
   attribution: { attributed: string; unattributed: string } | null;
   explanation: {
     previous: string;
@@ -183,6 +185,8 @@ export type Overview = {
     mix: string;
     price: string;
     new: string;
+    discontinued?: string;
+    seats?: string;
     sentence: string;
   } | null;
   top_movers: { name: string; current: string; previous: string }[];
@@ -365,3 +369,205 @@ export type Adoption = {
   logins: SeatLogin[] | null;
   tools: { tool: string; name: string; health: Health; last_synced_at: string | null }[];
 };
+
+// ---------------------------------------------------------------- Cost (Phase 7)
+
+export type ForecastBand = "backtest" | "fallback" | "none";
+export type Dimension =
+  | "provider"
+  | "model"
+  | "project"
+  | "team"
+  | "department"
+  | "api_key"
+  | "token_type"
+  | "source"
+  | "tool";
+
+export type SpendForecast = {
+  evidence: "estimated";
+  period_start: string;
+  period_end: string;
+  data_through: string;
+  actual: string;
+  point: string;
+  low: string;
+  high: string;
+  remaining_fixed: string;
+  band: ForecastBand;
+  method: string;
+  backtest: { horizon_days: number; origins: number; mape_pct: string | null } | null;
+};
+
+export type BudgetState = "ok" | "warning" | "at_risk" | "over";
+export type BudgetScope = "org" | "department" | "team" | "project" | "provider" | "model";
+export type SpendBudget = {
+  id: string;
+  name: string;
+  scope_type: BudgetScope;
+  scope_ref: string | null;
+  scope_label: string;
+  period: "monthly" | "quarterly";
+  amount: string;
+  thresholds: number[];
+  alert_on_forecast: boolean;
+  status: {
+    period_start: string;
+    period_end: string;
+    actual: string;
+    used_pct: string;
+    forecast: SpendForecast;
+    forecast_pct: string;
+    state: BudgetState;
+    crossed: number[];
+  };
+};
+
+export type SpendSummary = {
+  evidence: "measured" | "demo";
+  currency: "USD";
+  start: string;
+  end: string;
+  previous_start: string;
+  previous_end: string;
+  total: string;
+  previous: string;
+  usage: string;
+  subscriptions: string;
+  unattributed: string;
+  month_to_date: string;
+  forecast: SpendForecast;
+  budgets: SpendBudget[];
+  open_anomalies: number;
+};
+
+export type BreakdownRow = {
+  key: string | null;
+  label: string;
+  cost: string;
+  previous: string;
+  share_pct: string;
+  split: Record<string, string>;
+  tokens: number;
+};
+export type Breakdown = {
+  evidence: "measured" | "demo";
+  group_by: Dimension;
+  start: string;
+  end: string;
+  previous_start: string;
+  previous_end: string;
+  total: string;
+  rows: BreakdownRow[];
+};
+
+export type Timeseries = {
+  evidence: "measured" | "demo";
+  group_by: Dimension;
+  interval: "day" | "week" | "month";
+  series: { key: string; label: string }[];
+  points: { date: string; values: Record<string, string> }[];
+};
+
+export type SpendExplanation = {
+  evidence: "measured" | "demo";
+  base_start: string;
+  base_end: string;
+  start: string;
+  end: string;
+  previous: string;
+  current: string;
+  change: string;
+  effects: Record<
+    "volume" | "mix" | "price" | "new" | "discontinued" | "seats_count" | "seats_price",
+    string
+  >;
+  rounding_residual: string;
+  sentence: string;
+  movers: { name: string; previous: string; current: string }[];
+  method: string;
+};
+
+export type AnomalyStatus = "open" | "acknowledged" | "dismissed";
+export type SpendAnomaly = {
+  dimension: "provider" | "model" | "project";
+  key: string;
+  label: string;
+  day: string;
+  actual: string;
+  baseline: string;
+  delta: string;
+  z: number | null;
+  direction: "spike" | "drop";
+  status: AnomalyStatus;
+  reason: string | null;
+};
+export type Anomalies = {
+  evidence: "measured" | "demo";
+  start: string;
+  end: string;
+  method: string;
+  thresholds: { z: string; min_usd: string; min_pct: string };
+  items: SpendAnomaly[];
+};
+export type SpendSettings = { anomaly_z: string; anomaly_min_usd: string; anomaly_min_pct: string };
+
+export type AlertEvent = {
+  id: string;
+  kind: "budget_threshold" | "budget_forecast" | "anomaly";
+  severity: "info" | "warning" | "serious" | "critical";
+  title: string;
+  detail: string;
+  link: string | null;
+  created_at: string;
+  acknowledged_at: string | null;
+  email_status: string;
+};
+export type Alerts = { open: number; items: AlertEvent[] };
+
+export type SubscriptionTerm = { effective_from: string; unit_price: string; quantity: number };
+export type Subscription = {
+  id: string;
+  name: string;
+  vendor: string;
+  plan: string | null;
+  billing_period: "monthly" | "annual";
+  start_date: string;
+  end_date: string | null;
+  renewal_date: string | null;
+  department_id: string | null;
+  team_id: string | null;
+  project_id: string | null;
+  owner_label: string | null;
+  integration_id: string | null;
+  synced_seats: number | null;
+  notes: string | null;
+  unit_price: string;
+  quantity: number;
+  monthly_cost: string;
+  active: boolean;
+  terms: SubscriptionTerm[];
+  read_only?: boolean;
+};
+export type SubscriptionImport = {
+  applied: boolean;
+  created: number;
+  updated: number;
+  errors: { row: number; field: string; message: string }[];
+  warnings: string[];
+};
+
+/** Download a file from an org-scoped endpoint (the org header rules out a plain link). */
+export async function download(path: string, filename: string): Promise<void> {
+  const headers: Record<string, string> = {};
+  const orgId = getOrgId();
+  if (orgId) headers["X-Org-Id"] = orgId;
+  const response = await fetch(`${BASE_URL}${path}`, { headers, credentials: "same-origin" });
+  if (!response.ok) throw new ApiError(response.status, await response.json().catch(() => null));
+  const url = URL.createObjectURL(await response.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}

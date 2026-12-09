@@ -54,7 +54,6 @@ export const NAV: NavItem[] = [
     label: "Cost",
     icon: Coins,
     question: "What did AI cost, why did it change, and where is it heading?",
-    phase: 7,
     section: "workspaces",
   },
   {

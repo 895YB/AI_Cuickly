@@ -3,11 +3,6 @@ import { PageHeader } from "../../components/ui.tsx";
 import { NAV } from "../../lib/nav.ts";
 
 const PLANS: Record<string, string[]> = {
-  "/app/cost": [
-    "A cost explorer by provider, model, department, team and project",
-    "Why spend changed: volume, mix, price and new models",
-    "Forecasts, budgets, anomalies and CSV export",
-  ],
   "/app/roi": [
     "Unit metrics such as cost per ticket or per feature",
     "Measured figures kept separate from estimates",

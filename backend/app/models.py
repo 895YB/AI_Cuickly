@@ -14,11 +14,22 @@ from app.integrations.models import (
     UsageFact,
 )
 from app.marketing.models import DemoRequest
+from app.spend.models import (
+    AlertEvent,
+    AnomalyReview,
+    Budget,
+    SpendSettings,
+    Subscription,
+    SubscriptionTerm,
+)
 from app.tenancy.models import Invitation, Membership, Organization
 
 __all__ = [
+    "AlertEvent",
+    "AnomalyReview",
     "AttributionRule",
     "AuditLog",
+    "Budget",
     "DemoRequest",
     "Department",
     "ExternalEntity",
@@ -32,6 +43,9 @@ __all__ = [
     "Project",
     "RawRecord",
     "Seat",
+    "SpendSettings",
+    "Subscription",
+    "SubscriptionTerm",
     "SyncRun",
     "Team",
     "UsageFact",

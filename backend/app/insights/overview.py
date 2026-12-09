@@ -40,12 +40,15 @@ class Forecast(BaseModel):
     low: str
     high: str
     method: str
+    band: str | None = None  # backtest | fallback | none
+    mape_pct: str | None = None
 
 
 class Budget(BaseModel):
     month: str
     amount: str
     month_to_date: str
+    illustrative: bool = False  # demo budget, not one the org set
 
 
 class Attribution(BaseModel):
@@ -61,6 +64,8 @@ class ExplanationOut(BaseModel):
     price: str
     new: str
     sentence: str
+    discontinued: str = "0.00"
+    seats: str = "0.00"
 
 
 class Mover(BaseModel):
@@ -141,6 +146,9 @@ def _sentence(e_prev: Decimal, e_curr: Decimal, effects: dict[str, Decimal], day
         "mix": "a shift in which models were used",
         "price": "price per token",
         "new": "models that were not used before",
+        "discontinued": "models that are no longer used",
+        "seats_count": "a change in subscription seats",
+        "seats_price": "subscription price changes",
     }
     signed = f"+{_fmt(amount)}" if amount >= 0 else _fmt(amount)
     return (
@@ -165,7 +173,7 @@ def demo_overview(seed: str, start: date, end: date, today: date, now: datetime)
     current = _period(seed, start, end, today)
     previous = _period(seed, ps, pe, today)
     e = explain(previous, current)
-    effects = {"volume": e.volume, "mix": e.mix, "price": e.price, "new": e.new}
+    effects = e.effects()
 
     # Projects and attribution for the selected period.
     def project_spend(period: dict[str, ModelPeriod]) -> dict[str, Decimal]:
@@ -256,6 +264,8 @@ def demo_overview(seed: str, start: date, end: date, today: date, now: datetime)
             mix=_usd(e.mix),
             price=_usd(e.price),
             new=_usd(e.new),
+            discontinued=_usd(e.discontinued),
+            seats=_usd(e.seats_count + e.seats_price),
             sentence=_sentence(e.previous, e.current, effects, days_n),
         ),
         top_movers=[

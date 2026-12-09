@@ -1,3 +1,4 @@
+import { AlertsBell } from "../../components/AlertsBell.tsx";
 import {
   ChevronsLeft,
   ChevronsRight,
@@ -247,7 +248,7 @@ export function AppLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-page/95 px-4 backdrop-blur-none">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-line bg-page/95 px-3 sm:gap-2 sm:px-4 backdrop-blur-none">
           <label className="sr-only" htmlFor="org-switcher">
             Organization
           </label>
@@ -278,8 +279,9 @@ export function AppLayout() {
               <CommandIcon aria-hidden="true" className="size-3" />K
             </kbd>
           </button>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
             <FreshnessPill isDemo={org.is_demo} onOpen={() => go("/app/integrations")} />
+            <AlertsBell />
             <Popover
               label="Account menu"
               align="end"
@@ -392,7 +394,14 @@ function FreshnessPill({ isDemo, onOpen }: { isDemo: boolean; onOpen: () => void
     .filter((t): t is string => t !== null)
     .sort()[0];
   return (
-    <Button size="sm" variant="ghost" onClick={onOpen} title="Data freshness. Opens Integrations.">
+    <Button
+      size="sm"
+      variant="ghost"
+      onClick={onOpen}
+      title="Data freshness. Opens Integrations."
+      // On a phone the demo banner already says this; the header needs the room.
+      className={isDemo ? "hidden sm:inline-flex" : ""}
+    >
       {isDemo ? (
         <>
           <FlaskConical aria-hidden="true" className="size-3.5 text-warning" />

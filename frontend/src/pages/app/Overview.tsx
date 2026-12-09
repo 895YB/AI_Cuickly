@@ -26,6 +26,7 @@ import {
   toCents,
 } from "../../lib/money.ts";
 import { formatMonth, timeAgo } from "../../lib/time.ts";
+import { explanationSteps } from "../../lib/explain.ts";
 import { useDateRange } from "../../lib/useDateRange.ts";
 import { useOpenDemo } from "../../lib/useOpenDemo.ts";
 
@@ -206,44 +207,11 @@ function OverviewBody({
 
   const e = data.explanation;
   const steps: WaterfallStep[] = e
-    ? [
-        {
-          label: "Previous",
-          amount: e.previous,
-          kind: "total",
-          note: formatRange(data.previous_start, data.previous_end),
-        },
-        {
-          label: "Volume",
-          amount: e.volume,
-          kind: "effect",
-          note: "More or fewer tokens at the previous average price",
-        },
-        {
-          label: "Mix",
-          amount: e.mix,
-          kind: "effect",
-          note: "The same tokens spread differently across models",
-        },
-        {
-          label: "Price",
-          amount: e.price,
-          kind: "effect",
-          note: "Price per token changed for the same models",
-        },
-        {
-          label: "New models",
-          amount: e.new,
-          kind: "effect",
-          note: "Models with no spend in the previous period",
-        },
-        {
-          label: "Current",
-          amount: e.current,
-          kind: "total",
-          note: formatRange(data.start, data.end),
-        },
-      ]
+    ? explanationSteps(
+        { amount: e.previous, note: formatRange(data.previous_start, data.previous_end) },
+        { amount: e.current, note: formatRange(data.start, data.end) },
+        e,
+      )
     : [];
 
   return (
@@ -276,6 +244,7 @@ function OverviewBody({
           >
             <span className="num text-xs text-muted">
               Range {formatWholeDollars(f.low)} – {formatWholeDollars(f.high)}
+              {f.mape_pct ? ` · typical error ${f.mape_pct}%` : ""}
             </span>
             {forecastOver && <StatusChip status="warning" label="Above budget" />}
           </StatTile>
@@ -292,12 +261,13 @@ function OverviewBody({
             />
             <span className="num text-xs text-muted">
               {formatAmount(b.month_to_date)} of {formatAmount(b.amount)}
+              {b.illustrative ? " · illustrative demo budget" : ""}
             </span>
           </StatTile>
         )}
         {a && (
           <StatTile
-            label="Attributed to a project"
+            label="Attributed to an owner"
             chips={chip}
             value={attributedShare === null ? "—" : `${attributedShare.toFixed(1)}%`}
           >

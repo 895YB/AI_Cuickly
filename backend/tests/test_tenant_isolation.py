@@ -41,6 +41,17 @@ TENANT_GET_ENDPOINTS = [
     "/api/v1/external-entities",
     "/api/v1/attribution-rules",
     "/api/v1/adoption",
+    "/api/v1/spend/summary",
+    "/api/v1/spend/breakdown",
+    "/api/v1/spend/timeseries",
+    "/api/v1/spend/explain",
+    "/api/v1/spend/forecast",
+    "/api/v1/spend/anomalies",
+    "/api/v1/spend/export.csv",
+    "/api/v1/spend/settings",
+    "/api/v1/budgets",
+    "/api/v1/alerts",
+    "/api/v1/subscriptions",
 ]
 
 

@@ -7,6 +7,7 @@ from app.auth.deps import DB
 from app.insights.inventory import GraphOut, InventoryOut, asset_graph, inventory
 from app.insights.measured import measured_overview
 from app.insights.overview import OverviewOut, demo_overview, utc_now
+from app.spend.overview_align import align
 from app.tenancy.deps import OrgContext, require
 from app.tenancy.models import Organization
 from app.tenancy.permissions import Permission
@@ -35,10 +36,12 @@ async def overview(ctx: Reader, db: DB, start: Start, end: End) -> OverviewOut:
     start, end = checked_range(start, end, today)
     org = await db.get_one(Organization, ctx.org_id)
     if not org.is_demo:
-        return await measured_overview(db, ctx.org_id, start, end, today, now)
-    if start < today - timedelta(days=730):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Demo data covers the last two years.")
-    return demo_overview(str(org.id), start, end, today, now)
+        out = await measured_overview(db, ctx.org_id, start, end, today, now)
+    else:
+        if start < today - timedelta(days=730):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Demo data covers the last two years.")
+        out = demo_overview(str(org.id), start, end, today, now)
+    return await align(db, org, out, today)
 
 
 @router.get("/inventory", response_model=InventoryOut)

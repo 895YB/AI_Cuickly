@@ -65,8 +65,9 @@ const AssetGraph = lazy(() =>
 const Adoption = lazy(() =>
   import("./pages/app/Adoption.tsx").then((m) => ({ default: m.Adoption })),
 );
+const Cost = lazy(() => import("./pages/app/cost/Cost.tsx").then((m) => ({ default: m.Cost })));
 
-const WORKSPACES = ["cost", "roi", "control", "optimization"];
+const WORKSPACES = ["roi", "control", "optimization"];
 
 function Fallback() {
   return <div className="min-h-screen bg-page" aria-busy="true" />;
@@ -108,6 +109,7 @@ export function App() {
               <Route path="visibility" element={<Visibility />} />
               <Route path="graph" element={<AssetGraph />} />
               <Route path="adoption" element={<Adoption />} />
+              <Route path="cost" element={<Cost />} />
               {WORKSPACES.map((w) => (
                 <Route key={w} path={w} element={<Workspace path={`/app/${w}`} />} />
               ))}
