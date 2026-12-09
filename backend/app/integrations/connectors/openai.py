@@ -24,6 +24,7 @@ import httpx
 from app.core.config import get_settings
 from app.integrations.connectors.base import (
     AuthFailed,
+    BadRequest,
     ConnectorError,
     DiscoveredEntity,
     FactRow,
@@ -79,6 +80,8 @@ class OpenAIConnector:
 
     def __init__(self, api_key: str, *, transport: httpx.AsyncBaseTransport | None = None) -> None:
         self._secret = api_key  # only for scrubbing provider error messages
+        # Endpoints where OpenAI refused grouping by API key for this organization.
+        self._no_key_grouping: set[str] = set()
         self._client = httpx.AsyncClient(
             base_url=get_settings().openai_base_url,
             headers={"Authorization": f"Bearer {api_key}", "User-Agent": "Cairn/0.1"},
@@ -113,15 +116,18 @@ class OpenAIConnector:
                     )
                 await _sleep(_retry_after(response, attempt))
                 continue
-            detail = ""
+            detail = said = ""
             if response.status_code >= 400:
                 try:
                     body: Any = response.json()
                 except ValueError:
                     body = None
-                detail = provider_detail(body, self._secret)
-                if detail:
-                    detail = f"OpenAI said: {detail}"
+                said = provider_detail(body, self._secret)
+                detail = f"OpenAI said: {said}" if said else ""
+            if response.status_code == 400:
+                raise BadRequest(
+                    with_detail("OpenAI rejected the request (400).", detail), detail=said
+                )
             if response.status_code == 401:
                 raise AuthFailed(
                     with_detail(
@@ -202,30 +208,51 @@ class OpenAIConnector:
                 )
         return entities
 
+    async def _grouped(
+        self, path: str, window: dict[str, Any], groups: list[str]
+    ) -> AsyncIterator[tuple[list[str], dict[str, Any]]]:
+        """Pages grouped by `groups`. Some organizations cannot group by API key; OpenAI then
+        answers 400 naming api_key_id, and Cairn asks again without it (totals are unchanged,
+        only the per-key split is lost). The refusal is remembered for the rest of the sync."""
+        if path in self._no_key_grouping:
+            groups = [g for g in groups if g != "api_key_id"]
+        started = False
+        try:
+            async for page in self._pages(path, {**window, "group_by": groups, "limit": 31}):
+                started = True
+                yield groups, page
+        except BadRequest as exc:
+            if started or "api_key_id" not in groups or "api_key_id" not in exc.detail:
+                raise
+            self._no_key_grouping.add(path)
+            async for item in self._grouped(path, window, groups):
+                yield item
+
+    @property
+    def key_grouping_unavailable(self) -> bool:
+        return bool(self._no_key_grouping)
+
     async def fetch(self, start: date, end: date) -> AsyncIterator[RawRow]:
         now = datetime.now(UTC)
         for first, last in chunks(start, end):
             end_ts = min(int(day_start(last + timedelta(days=1)).timestamp()), int(now.timestamp()))
             window = {"start_time": _ts(first), "end_time": end_ts, "bucket_width": "1d"}
-            async for page in self._pages(
-                "/organization/costs", {**window, "group_by": COST_GROUPS, "limit": 31}
-            ):
+            async for groups, page in self._grouped("/organization/costs", window, COST_GROUPS):
                 for bucket in page.get("data") or []:
                     day = _day(bucket["start_time"])
                     for result in bucket.get("results") or []:
                         yield RawRow(
                             kind="cost",
                             day=day,
-                            key=tuple(result.get(g) for g in COST_GROUPS),
+                            key=tuple(result.get(g) for g in groups),
                             payload={
                                 "start_time": bucket["start_time"],
                                 "end_time": bucket["end_time"],
                                 **result,
                             },
                         )
-            async for page in self._pages(
-                "/organization/usage/completions",
-                {**window, "group_by": USAGE_GROUPS, "limit": 31},
+            async for groups, page in self._grouped(
+                "/organization/usage/completions", window, USAGE_GROUPS
             ):
                 for bucket in page.get("data") or []:
                     day = _day(bucket["start_time"])
@@ -233,7 +260,7 @@ class OpenAIConnector:
                         yield RawRow(
                             kind="usage",
                             day=day,
-                            key=(*(result.get(g) for g in USAGE_GROUPS), "completions"),
+                            key=(*(result.get(g) for g in groups), "completions"),
                             payload={
                                 "start_time": bucket["start_time"],
                                 "end_time": bucket["end_time"],

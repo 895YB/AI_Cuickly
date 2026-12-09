@@ -52,6 +52,8 @@ OPENAI_DAILY_TOTAL = sum(Decimal(v) for *_, v in OPENAI_COST_ROWS)
 class FakeOpenAI:
     rate_limit_once: bool = False
     currency: str = "usd"
+    # Like some real organizations: grouping by api_key_id is refused with a 400.
+    no_key_grouping: bool = False
     calls: list[str] = field(default_factory=list)
     _limited: bool = False
 
@@ -127,26 +129,40 @@ class FakeOpenAI:
             for d in _days(start, end_dt.date() + timedelta(days=1))
             if datetime.combine(d, datetime.min.time(), tzinfo=UTC) < end_dt
         ]
-        grouped = bool(params.get_list("group_by[]"))
+        groups = params.get_list("group_by[]")
+        grouped = bool(groups)
+        if self.no_key_grouping and "api_key_id" in groups:
+            return httpx.Response(
+                400,
+                json={
+                    "error": {
+                        "message": "group_by=api_key_id is unavailable for this organization.",
+                        "type": "invalid_request_error",
+                    }
+                },
+            )
         if path == "/organization/costs":
             buckets = []
             for d in days:
                 st = int(datetime.combine(d, datetime.min.time(), tzinfo=UTC).timestamp())
                 if grouped:
-                    assert params.get_list("group_by[]") == [
-                        "project_id",
-                        "line_item",
-                        "api_key_id",
-                    ]
+                    with_key = "api_key_id" in groups
+                    assert groups == ["project_id", "line_item"] + (
+                        ["api_key_id"] if with_key else []
+                    )
+                    merged: dict[tuple[str, str, str | None], Decimal] = {}
+                    for p, li, k, v in OPENAI_COST_ROWS:
+                        key = (p, li, k if with_key else None)
+                        merged[key] = merged.get(key, Decimal(0)) + Decimal(v)
                     results = [
                         {
                             "object": "organization.costs.result",
-                            "amount": {"value": _num(v), "currency": self.currency},
+                            "amount": {"value": _num(str(v)), "currency": self.currency},
                             "line_item": li,
                             "project_id": p,
-                            "api_key_id": k,
+                            **({"api_key_id": k} if with_key else {}),
                         }
-                        for p, li, k, v in OPENAI_COST_ROWS
+                        for (p, li, k), v in merged.items()
                     ]
                 else:
                     results = [

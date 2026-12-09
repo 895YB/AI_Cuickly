@@ -286,6 +286,18 @@ async def test_failures_are_recorded_without_the_secret(
     assert ov["alerts"][0]["severity"] == "critical"
 
 
+async def test_sync_works_when_openai_refuses_key_grouping(
+    setup: Setup, fakes: dict[str, Any]
+) -> None:
+    owner, org, body = await setup()
+    fakes["openai"].no_key_grouping = True
+    result = await run(org, body["id"])
+    assert result.status == "succeeded", result.error_message
+    assert result.cairn_total_usd == result.provider_total_usd == OPENAI_DAILY_TOTAL * 10
+    item = (await owner.get("/api/v1/integrations")).json()[0]
+    assert item["health"] == "healthy" and item["reconciliation"]["within_tolerance"]
+
+
 async def test_non_usd_rows_are_held_out(setup: Setup, fakes: dict[str, Any]) -> None:
     owner, org, body = await setup()
     fakes["openai"].currency = "eur"

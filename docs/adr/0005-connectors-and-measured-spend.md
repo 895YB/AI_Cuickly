@@ -67,4 +67,7 @@ so their changes read as price effects rather than as new models.
 - Model aliases are normalised in code (snapshot dates stripped), not a mapping table yet.
 - OpenAI usage covers the completions endpoint; embeddings, images, audio and moderation usage endpoints are not read yet. Their
   **cost** is included (costs are complete); only token/request counts for those are missing from Visibility.
+- Some OpenAI organizations cannot group costs by API key (OpenAI answers 400, "group_by=api_key_id is unavailable for this
+  organization"). Cairn then reads costs without the key split: totals and reconciliation are unaffected, but OpenAI spend
+  cannot be attributed per API key there, only per project.
 - The ±0.5% gate is proven against provider-shaped fakes in tests. **It must still be confirmed against real accounts.**

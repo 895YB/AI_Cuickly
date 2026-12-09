@@ -13,6 +13,8 @@ again; Cairn keeps only the last four characters for display.
 
 Cairn reads: organization costs (by project, line item and API key), completions usage (by project, API key and model),
 projects and project API key names. Today's partial day is included and refreshed on each sync.
+Some organizations cannot break costs down by API key; Cairn then reads them per project only. Totals still reconcile,
+but API-key mappings on the Attribution list cannot move OpenAI spend (map the project instead).
 
 ## Anthropic
 1. Sign in to the Claude Console as an organization admin.

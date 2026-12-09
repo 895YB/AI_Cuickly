@@ -176,6 +176,22 @@ async def test_openai_explains_a_bad_request_without_the_key() -> None:
     assert OPENAI_KEY not in message and "sk-other" not in message and "\n" not in message
 
 
+async def test_openai_falls_back_when_key_grouping_is_unavailable() -> None:
+    fake = FakeOpenAI(no_key_grouping=True)
+    conn = OpenAIConnector(OPENAI_KEY, transport=fake.transport())
+    start = TODAY - timedelta(days=40)  # two 31-day chunks
+    rows = [r async for r in conn.fetch(start, TODAY)]
+    total = await conn.provider_total(start, TODAY)
+    await conn.aclose()
+    facts = [NORMALIZERS["openai"](r.kind, r.day, r.payload) for r in rows]
+    cost = sum((f.cost_usd for f in facts if f.kind == "cost" and f.cost_usd), Decimal(0))
+    assert cost == total == OPENAI_DAILY_TOTAL * 41  # nothing lost without the key split
+    assert all(f.api_key_id is None for f in facts if f.kind == "cost")
+    assert conn.key_grouping_unavailable
+    refused = [c for c in fake.calls if "api_key_id" in c]
+    assert len(refused) == 2  # asked once per endpoint, then remembered
+
+
 def test_provider_detail_is_bounded_and_tolerant() -> None:
     assert provider_detail(None, "x") == ""
     assert provider_detail({"error": "plain text"}, "x") == "plain text"

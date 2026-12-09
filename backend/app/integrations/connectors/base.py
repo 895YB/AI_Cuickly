@@ -76,6 +76,14 @@ class ConnectorError(Exception):
         self.message = message
 
 
+class BadRequest(ConnectorError):
+    """The provider refused the request itself (HTTP 400). `detail` is its scrubbed message."""
+
+    def __init__(self, message: str, detail: str = "") -> None:
+        super().__init__(message)
+        self.detail = detail
+
+
 class AuthFailed(ConnectorError):
     error_class = "auth_failed"
 
