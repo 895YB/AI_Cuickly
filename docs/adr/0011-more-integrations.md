@@ -1,6 +1,6 @@
 # ADR 0011: More integrations (Phase 11)
 
-Status: proposed, 2026-12-09
+Status: accepted, 2026-12-09 (Cursor live test pending)
 
 ## Context
 

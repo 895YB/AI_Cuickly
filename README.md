@@ -3,7 +3,7 @@
 > *Know what every AI dollar buys.* One attributed, explainable USD ledger of spend across AI providers, models, seats and teams.
 > "Cairn" is a working codename (see `docs/phase-1/01-product-strategy.md` §9).
 
-**Status:** Phases 1–10 are on `main` and approved. Phase 11 (more integrations) is on `main`, awaiting approval. Phase 6 is approved; its check against a real GitHub organization with Copilot seats is still pending.
+**Status:** Phases 1–11 are on `main` and approved. Phase 11's live test of the Cursor connector against a real team is still pending. Phase 6 is approved; its check against a real GitHub organization with Copilot seats is still pending.
 
 ## Build progress
 
@@ -21,10 +21,10 @@ Cairn is built in 13 phases. Each one ends with tests and an approval gate (`doc
 | 8. ROI | Measured unit costs (per 1M tokens, per seat, per active user), versioned and audited assumptions, estimated value and break-even minutes, always labelled EST | ✅ Approved |
 | 9. Control | Budgets, AI app registry (approved / under review / not approved / retired), alert rules (which alerts fire and who is emailed), team leads limited to their teams' spend, role matrix, audit log | ✅ Approved |
 | 10. Optimization | Unused seats, duplicate tools, idle keys, cheaper model candidates and budget risk, each with formula, inputs and sources; accept / dismiss / realized (measured); price catalog entered by you; model comparison | ✅ Approved |
-| 11. More integrations | Cursor (seats, activity, on-demand spend), Azure OpenAI, AWS Bedrock, Google Vertex AI / Gemini billing, Google Workspace directory; per-provider docs; Available / Beta labels | 🟡 On main, awaiting approval (Cursor live test pending; the other four are Beta) |
+| 11. More integrations | Cursor (seats, activity, on-demand spend), Azure OpenAI, AWS Bedrock, Google Vertex AI / Gemini billing, Google Workspace directory; per-provider docs; Available / Beta labels | ✅ Approved (Cursor live test pending; the other four are Beta until a real account is available) |
 | 12–13 | Testing and security hardening, production | Not started |
 
-**Phase 11 gate (proposed in ADR 0011):** all five connectors on `main` with docs and tests; Cursor connected to a real
+**Phase 11 gate (proposed in ADR 0011, approved; Cursor live test pending):** all five connectors on `main` with docs and tests; Cursor connected to a real
 team through the Integrations page, its seat count matching the Cursor dashboard and a month's on-demand spend matching the
 invoice within 0.5%, then marked *Available*. Azure OpenAI, AWS Bedrock, Google Vertex AI and Google Workspace stay *Beta*
 until a real account is available. See `docs/integrations/`.
