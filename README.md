@@ -3,7 +3,7 @@
 > *Know what every AI dollar buys.* One attributed, explainable USD ledger of spend across AI providers, models, seats and teams.
 > "Cairn" is a working codename (see `docs/phase-1/01-product-strategy.md` §9).
 
-**Status:** Phases 1–9 are on `main`. Phase 9 (Control: app registry, alert rules, team-lead scoping, budgets and the audit log in one place) is built and tested and awaits approval. Phase 6's gate still needs a pilot GitHub organization with real Copilot seat activity.
+**Status:** Phases 1–9 are on `main`. Phase 9 (Control: app registry, alert rules, team-lead scoping, budgets and the audit log in one place) is built and tested and awaits approval. Phase 6 is approved; its check against a real GitHub organization with Copilot seats is still pending.
 
 ## Build progress
 
@@ -16,7 +16,7 @@ Cairn is built in 13 phases. Each one ends with tests and an approval gate (`doc
 | 3. Auth & orgs | Sign-in, organizations, roles, directory, row-level security, audit log | ✅ Approved |
 | 4. Design system & dashboard | Tokens, themes, components, chart kit, app shell, ⌘K, Overview on demo data, marketing homepage | ✅ Approved |
 | 5. Visibility + ingestion | Credential vault, OpenAI + Anthropic connectors, scheduled syncs, reconciliation, attribution rules, Visibility, Asset Graph, Integration Health | ✅ Approved (real accounts connected and reconciled; both had $0 spend) |
-| 6. Adoption | GitHub Copilot connector (seats + daily usage reports), active users, idle seats, adoption by department, feature, editor and model adoption, identity links | 🟡 On `main`, awaiting pilot org |
+| 6. Adoption | GitHub Copilot connector (seats + daily usage reports), active users, idle seats, adoption by department, feature, editor and model adoption, identity links | ✅ Approved (real-account check pending: tested against a GitHub-shaped fake; needs a pilot org with Copilot seats) |
 | 7. Cost | Cost explorer and breakdowns, token split, change explanation, month-end forecast with backtest, anomalies, budgets, alerts (in-app + email), CSV export, manual and CSV subscriptions | ✅ Approved |
 | 8. ROI | Measured unit costs (per 1M tokens, per seat, per active user), versioned and audited assumptions, estimated value and break-even minutes, always labelled EST | ✅ Approved |
 | 9. Control | Budgets, AI app registry (approved / under review / not approved / retired), alert rules (which alerts fire and who is emailed), team leads limited to their teams' spend, role matrix, audit log | 🟡 On `main`, awaiting approval |
@@ -35,7 +35,7 @@ and the forecast backtest is reported in `docs/phase-7/forecast-backtest.md`: mo
 1.2–7.1% on synthetic series (demo and synthetic data only, labelled as such). Guide: `docs/cost-and-alerts.md`.
 Decisions: `docs/adr/0007-cost-budgets-alerts.md`.
 
-**Phase 6 gate:** a pilot GitHub organization shows real seat activity: seats match GitHub's billing page and idle seats
+**Phase 6 gate (approved; real-account check pending):** a pilot GitHub organization shows real seat activity: seats match GitHub's billing page and idle seats
 match GitHub's last-activity dates (`docs/integrations.md` → *Checking adoption*). Decisions:
 `docs/adr/0006-adoption-and-copilot.md`.
 
