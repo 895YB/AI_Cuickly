@@ -3,7 +3,10 @@
 name: cairn
 
 x-backend: &backend
-  build: ./backend
+  build:
+    context: ./backend
+    args:
+      LOCK: requirements-dev.lock  # local images include the test and lint tools
   env_file: .env
   environment:
     # The API connects as the least-privilege app role; migrations run as the owner.

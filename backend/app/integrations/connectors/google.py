@@ -57,6 +57,8 @@ TABLE = re.compile(
 )
 EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}$")
 PAGE_SIZE = 100
+JOB_ID = re.compile(r"[A-Za-z0-9_-]{1,1024}")
+LOCATION = re.compile(r"[A-Za-z0-9-]{1,64}")
 
 
 def _b64(data: bytes) -> str:
@@ -242,6 +244,11 @@ class GoogleVertexConnector(_GoogleBase):
                 if not data.get("pageToken"):
                     return rows
             job = need(data.get("jobReference"), dict, "jobReference")
+            # The job ID and location go into the URL: accept only what BigQuery issues.
+            if not JOB_ID.fullmatch(str(job.get("jobId") or "")) or not LOCATION.fullmatch(
+                str(job.get("location") or "US")
+            ):
+                raise InvalidResponse("BigQuery returned a job reference Cairn could not use.")
             params_: dict[str, Any] = {"timeoutMs": 60_000, "maxResults": 10_000}
             if done:
                 params_["pageToken"] = data["pageToken"]

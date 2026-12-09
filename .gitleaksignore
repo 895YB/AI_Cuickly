@@ -1,0 +1,4 @@
+# Findings reviewed and confirmed not to be secrets. One fingerprint per line.
+# backend/tests/fakes_more.py: CURSOR_KEY is an invented value for the fake Cursor API
+# (the line now carries "gitleaks:allow"; this entry covers the commit before that).
+1792c3850da9e3dd7224f7c2ba9b189f0d4cf30a:backend/tests/fakes_more.py:generic-api-key:21

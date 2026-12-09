@@ -228,6 +228,16 @@ describe("Integrations", () => {
     expect(screen.getByText("Billing export table")).toBeInTheDocument();
   });
 
+  it("tells a viewer the page is not in their role, without asking the API", async () => {
+    const calls = mockApi({ "GET /api/v1/me": { status: 200, body: meWithRole("viewer") } });
+    renderWithProviders(<App />, { route: "/app/integrations" });
+    expect(
+      await screen.findByText("Integrations are not visible to your role"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Integrations" })).not.toBeInTheDocument();
+    expect(calls.some((c) => c.path === "/api/v1/integrations")).toBe(false);
+  });
+
   it("does not offer connecting in the demo workspace", async () => {
     mockApi({
       "GET /api/v1/me": { status: 200, body: ME_DEMO },

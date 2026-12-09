@@ -4,14 +4,20 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
+# Operating-system security fixes published since the base image was built (Trivy reports
+# them otherwise). Rebuild regularly to pick up new ones.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 
 FROM base AS deps
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
-COPY pyproject.toml ./
-# Install dependencies only (layer cached until pyproject.toml changes).
-RUN mkdir app && touch app/__init__.py && pip install ".[dev]" && pip uninstall -y cairn-api
+# Exact versions with hashes: a changed or substituted package fails the build.
+# Production images get requirements.lock; docker compose builds with the dev lock (tests,
+# linters). Regenerate both after editing pyproject.toml (see docs/security/dependencies.md).
+ARG LOCK=requirements.lock
+COPY requirements.lock requirements-dev.lock ./
+RUN pip install --require-hashes --no-deps -r "$LOCK"
 
 FROM base AS runtime
 RUN groupadd --system cairn && useradd --system --gid cairn --home /app cairn

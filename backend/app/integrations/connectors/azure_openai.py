@@ -158,6 +158,11 @@ class AzureOpenAIConnector:
                 if isinstance(row, list) and len(row) == len(columns):
                     yield dict(zip(columns, row, strict=True))
             url = props.get("nextLink") or None
+            # The bearer token goes wherever nextLink points, so only ever to Azure's own host.
+            if url is not None and not (
+                isinstance(url, str) and url.startswith(f"{ARM}/") and "@" not in url.split("?")[0]
+            ):
+                raise InvalidResponse("Azure returned a next-page link to an unexpected host.")
             pages += 1
             if pages > 1000:
                 raise InvalidResponse("Azure kept returning more pages; stopping.")

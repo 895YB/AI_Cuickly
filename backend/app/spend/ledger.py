@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import lru_cache
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -464,6 +465,17 @@ def demo_directory() -> Directory:
 
 
 def demo_ledger(seed: str, start: date, end: date, today: date) -> Ledger:
+    """The demo workspace's invented ledger. Generating it is pure but costly (a year of
+    lines), so the frozen lines are cached; each call still gets its own Ledger, lists and
+    directory, because callers add to them (subscriptions a visitor creates)."""
+    lines, tokens = _demo_lines(seed, start, end, today)
+    return Ledger(start, end, list(lines), list(tokens), demo_directory(), "demo")
+
+
+@lru_cache(maxsize=64)
+def _demo_lines(
+    seed: str, start: date, end: date, today: date
+) -> tuple[tuple[Line, ...], tuple[TokenLine, ...]]:
     directory = demo_directory()
     lines: list[Line] = []
     tokens: list[TokenLine] = []
@@ -496,7 +508,7 @@ def demo_ledger(seed: str, start: date, end: date, today: date) -> Ledger:
         day += timedelta(1)
     for sub, terms in demo_subscriptions(today):
         lines += subscription_lines(sub, terms, start, end, directory)
-    return Ledger(start, end, lines, tokens, directory, "demo")
+    return tuple(lines), tuple(tokens)
 
 
 def demo_subscriptions(today: date) -> list[tuple[Subscription, list[SubscriptionTerm]]]:

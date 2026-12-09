@@ -30,6 +30,7 @@ import {
 import { formatAmount } from "../../lib/money.ts";
 import { NAV } from "../../lib/nav.ts";
 import { can } from "../../lib/permissions.ts";
+import { NoAccess } from "../../components/NoAccess.tsx";
 import { useSession } from "../../lib/sessionContext.ts";
 import { timeAgo } from "../../lib/time.ts";
 
@@ -52,17 +53,20 @@ function refreshAll(qc: QueryClient) {
 
 export function Integrations() {
   const session = useSession();
+  const canRead = can(session.currentOrg?.role, "integrations:read");
   const canWrite = can(session.currentOrg?.role, "integrations:write");
   const isDemo = session.currentOrg?.is_demo ?? false;
   const [connecting, setConnecting] = useState(false);
   const integrations = useQuery({
     queryKey: ["integrations"],
     queryFn: () => api<Integration[]>("/api/v1/integrations"),
+    enabled: canRead,
     // Poll while a first sync is running, so the page updates by itself.
     refetchInterval: (q) => (q.state.data?.some((i) => i.health === "syncing") ? 5000 : false),
   });
   const list = integrations.data ?? [];
   const showForm = canWrite && !isDemo && (connecting || (integrations.isSuccess && !list.length));
+  if (!canRead) return <NoAccess what="Integrations" />;
 
   return (
     <div className="flex max-w-5xl flex-col gap-8">

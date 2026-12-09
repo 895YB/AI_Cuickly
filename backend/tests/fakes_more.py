@@ -18,7 +18,7 @@ import httpx
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-CURSOR_KEY = "key_test_cursor_0123456789abcdef"
+CURSOR_KEY = "key_test_cursor_0123456789abcdef"  # gitleaks:allow - invented test value
 AZURE_SECRET = "azure-test-client-secret-value"  # noqa: S105 - invented test value
 AZURE_TENANT = "11111111-2222-3333-4444-555555555555"
 AZURE_CLIENT = "66666666-7777-8888-9999-000000000000"

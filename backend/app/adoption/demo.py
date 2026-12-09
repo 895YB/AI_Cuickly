@@ -9,6 +9,7 @@ import hashlib
 import random
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from functools import lru_cache
 
 from app.adoption.service import (
     FEATURE_LABELS,
@@ -50,6 +51,13 @@ def _rng(*parts: object) -> random.Random:
 
 
 def demo_adoption(org_id: str, start: date, end: date, today: date) -> AdoptionOut:
+    """Generating this is pure but costly (a random draw per seat per day), so the result is
+    cached; each caller gets its own deep copy so nothing can change the cached one."""
+    return _demo_adoption(org_id, start, end, today).model_copy(deep=True)
+
+
+@lru_cache(maxsize=64)
+def _demo_adoption(org_id: str, start: date, end: date, today: date) -> AdoptionOut:
     ps, pe = previous_period(start, end)
     seats: list[tuple[str, str, float, date | None, date]] = []  # login, dept, rate, last, assigned
     for dept, count, rate in DEPARTMENTS:

@@ -11,6 +11,7 @@ import {
   Sparkles,
   TrendingUp,
 } from "lucide-react";
+import { can, type UiPermission } from "./permissions.ts";
 
 /** The ten rail items (no nested menus). */
 export type NavItem = {
@@ -21,11 +22,15 @@ export type NavItem = {
   section?: "workspaces";
   /** Organization-wide views a team lead cannot open (they see only their teams' spend). */
   wholeOrg?: boolean;
+  /** Shown only to roles with this permission (the page's data needs it). */
+  permission?: UiPermission;
 };
 
 /** The rail for a role: team leads do not get the organization-wide views. */
 export function navFor(role: string | undefined): NavItem[] {
-  return role === "team_lead" ? NAV.filter((n) => !n.wholeOrg) : NAV;
+  return NAV.filter(
+    (n) => !(role === "team_lead" && n.wholeOrg) && (!n.permission || can(role, n.permission)),
+  );
 }
 
 export const NAV: NavItem[] = [
@@ -90,6 +95,7 @@ export const NAV: NavItem[] = [
     label: "Integrations",
     icon: Cable,
     question: "Which providers are connected, and is their data fresh?",
+    permission: "integrations:read",
   },
   {
     to: "/app/settings",

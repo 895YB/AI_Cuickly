@@ -52,6 +52,10 @@ class Settings(BaseSettings):
     session_ttl_hours: int = 24 * 7
     cookie_secure: bool = False
     invitation_ttl_days: int = 7
+    # Requests per minute for one signed-in session across the API (0 disables).
+    api_rate_limit_per_minute: int = Field(default=600, ge=0)
+    # Largest request body the API accepts. File imports have their own, smaller limits.
+    max_request_bytes: int = Field(default=6 * 1024 * 1024, ge=1024)
 
     # --- Integrations (Phase 5) ---
     # Master key for the credential vault: 32 random bytes, base64-encoded. It wraps each

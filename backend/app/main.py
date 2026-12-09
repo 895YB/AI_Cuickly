@@ -15,7 +15,9 @@ from app.auth.router import router as auth_router
 from app.control.router import router as control_router
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers, problem
+from app.core.limits import BodySizeLimit
 from app.core.logging import configure_logging, get_logger
+from app.core.ratelimit import api_limit_exceeded
 from app.directory.router import router as directory_router
 from app.insights.router import router as insights_router
 from app.integrations.router import router as integrations_router
@@ -78,12 +80,19 @@ def create_app() -> FastAPI:
         structlog.contextvars.bind_contextvars(request_id=request_id)
         started = time.perf_counter()
         try:
+            is_api = request.url.path.startswith("/api/")
             if (
                 request.method in UNSAFE_METHODS
-                and request.url.path.startswith("/api/")
+                and is_api
                 and not origin_allowed(request, settings)
             ):
                 response: Response = problem(403, "Forbidden", "Cross-site request blocked.")
+            elif is_api and await api_limit_exceeded(
+                request.cookies.get(settings.session_cookie_name, ""),
+                get_settings().api_rate_limit_per_minute,
+            ):
+                response = problem(429, "Too many requests", "Slow down and try again in a minute.")
+                response.headers["Retry-After"] = "60"
             else:
                 response = await call_next(request)
         finally:
@@ -91,6 +100,11 @@ def create_app() -> FastAPI:
         response.headers[REQUEST_ID_HEADER] = request_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        if request.url.path.startswith("/api/"):
+            # Authenticated data must not sit in browser or proxy caches.
+            response.headers.setdefault("Cache-Control", "no-store")
+        if settings.cookie_secure:  # served over HTTPS
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         if request.url.path not in ("/healthz", "/readyz"):
             log.info(
                 "request",
@@ -102,6 +116,8 @@ def create_app() -> FastAPI:
             )
         return response
 
+    # Outermost: refuse oversized bodies before anything reads them.
+    app.add_middleware(BodySizeLimit, max_bytes=settings.max_request_bytes)
     install_error_handlers(app)
     app.include_router(health.router)
     app.include_router(auth_router)

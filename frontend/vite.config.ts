@@ -26,5 +26,15 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     css: false,
     testTimeout: 15_000,
+    exclude: ["e2e/**", "node_modules/**"],
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/**/*.test.{ts,tsx}", "src/test/**", "src/entry-*.tsx", "src/main.tsx"],
+      reporter: ["text-summary", "text"],
+      // Floors measured in Phase 12 (statements 75.1, branches 64.7, functions 65.3,
+      // lines 76.5). CI fails below them; raise them as tests are added, never lower.
+      thresholds: { statements: 74, branches: 63, functions: 64, lines: 75 },
+    },
   },
 });

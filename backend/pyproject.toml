@@ -30,6 +30,7 @@ dev = [
     "fakeredis>=2.24",
     "ruff>=0.6",
     "mypy>=1.11",
+    "pytest-cov>=6.0",
 ]
 
 [build-system]
@@ -59,6 +60,20 @@ allowed-confusables = ["×", "−"]
 "alembic/*" = ["S"]
 # Tests: fixed table names in SQL strings, and long literal URLs/assertions.
 "tests/*" = ["S608", "E501"]
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+# SQLAlchemy's asyncio layer switches greenlets; without this, code after each awaited
+# query is reported as never run.
+concurrency = ["greenlet", "thread"]
+omit = ["app/worker/*"]  # exercised by the Celery round trip in CI, not by pytest
+
+[tool.coverage.report]
+fail_under = 90  # measured 93% (lines + branches) in Phase 12; raise, never lower
+show_missing = false
+skip_covered = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "@overload"]
 
 [tool.mypy]
 python_version = "3.11"

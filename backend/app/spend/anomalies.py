@@ -62,11 +62,22 @@ class Anomaly:
         return self.actual - self.baseline
 
 
-def weekday_factors(values: dict[date, Decimal], as_of: date) -> dict[int, float]:
+_SCAN = object()  # weekday_factors: find the first non-zero day itself
+
+
+def weekday_factors(
+    values: dict[date, Decimal] | dict[date, float],
+    as_of: date,
+    first: date | object | None = _SCAN,
+) -> dict[int, float]:
     """Robust day-of-week factors from the SEASON_DAYS ending at as_of. All 1.0 until there
     are four full weeks of history, and when there is no clear weekly pattern (factors
-    estimated from noise would only add noise)."""
-    first = min((d for d, v in values.items() if v), default=None)
+    estimated from noise would only add noise). `first` (the first non-zero day) can be
+    passed in when it is already known, to save a scan of the whole series."""
+    if first is _SCAN:
+        first = min((d for d, v in values.items() if v), default=None)
+    if not (first is None or isinstance(first, date)):
+        raise TypeError("first must be a date or None")
     start = as_of - timedelta(SEASON_DAYS - 1)
     if first is None or (as_of - max(start, first)).days + 1 < MIN_HISTORY:
         return dict.fromkeys(range(7), 1.0)
@@ -96,13 +107,14 @@ def detect(
     thresholds: Thresholds = Thresholds(),
 ) -> list[Anomaly]:
     out: list[Anomaly] = []
-    for key, values in series.items():
-        first = min((d for d, v in values.items() if v), default=None)
+    for key, raw in series.items():
+        first = min((d for d, v in raw.items() if v), default=None)
         if first is None:
             continue
+        values = {d: float(v) for d, v in raw.items()}  # convert once, not per day
         day = max(start, first + timedelta(MIN_HISTORY))
         while day <= end:
-            factors = weekday_factors(values, day - timedelta(1))
+            factors = weekday_factors(values, day - timedelta(1), first)
             window = []
             for i in range(1, WINDOW + 1):
                 d = day - timedelta(i)

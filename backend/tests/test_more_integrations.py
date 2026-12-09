@@ -4,11 +4,13 @@ Unit tests drive each connector against a fake shaped like the provider's docume
 database tests connect through the API and sync end to end.
 """
 
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
+import httpx
 import pytest
 
 from app.core.config import get_settings
@@ -388,3 +390,53 @@ async def test_workspace_directory_sync_never_overrides_manual_teams(
     assert (
         sum(1 for n in (await owner.get("/api/v1/teams")).json() if "Workspace" in n["name"]) == 2
     )
+
+
+# ---------------------------------------------------------------- hardening (Phase 12)
+
+
+async def test_azure_never_follows_a_next_link_off_azure() -> None:
+    from app.integrations.connectors.base import InvalidResponse
+
+    fake = FakeAzure()
+    inner = fake.transport()
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        response = await inner.handle_async_request(request)
+        await response.aread()
+        if request.url.host == "management.azure.com":
+            body = json.loads(response.content)
+            if body["properties"].get("nextLink"):
+                body["properties"]["nextLink"] = "https://attacker.example/steal?api-version=1"
+                return httpx.Response(200, json=body)
+        return response
+
+    connector = AzureOpenAIConnector(
+        AZURE_SECRET, config=AZURE_CONFIG, transport=httpx.MockTransport(handler)
+    )
+    with pytest.raises(InvalidResponse):
+        await _collect(connector, days=10)
+
+
+async def test_bigquery_job_ids_are_validated_before_use() -> None:
+    from app.integrations.connectors.base import InvalidResponse
+
+    secret, key = service_account_json()
+    fake = FakeGoogle(key)
+    inner = fake.transport()
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        response = await inner.handle_async_request(request)
+        await response.aread()
+        if request.url.host == "bigquery.googleapis.com" and request.method == "POST":
+            body = json.loads(response.content)
+            if body.get("jobComplete") is False:
+                body["jobReference"]["jobId"] = "../../projects/other/queries/x"
+                return httpx.Response(200, json=body)
+        return response
+
+    connector = GoogleVertexConnector(
+        secret, config={"table": VERTEX_TABLE}, transport=httpx.MockTransport(handler)
+    )
+    with pytest.raises(InvalidResponse):
+        await _collect(connector, days=3)

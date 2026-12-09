@@ -6,7 +6,10 @@ RUN npm ci
 
 # Development: Vite dev server with hot reload (used by docker compose).
 FROM deps AS dev
-COPY . .
+COPY --chown=node:node . .
+# Vite writes its cache and a config timestamp file; nothing else needs to be writable.
+RUN mkdir -p node_modules/.vite && chown node:node /app && chown -R node:node node_modules/.vite
+USER node
 EXPOSE 5173
 CMD ["npx", "vite", "--host", "0.0.0.0", "--port", "5173"]
 
@@ -20,7 +23,12 @@ ENV SITE_URL=$SITE_URL
 RUN npm run build && npm run check:currency
 
 # Production: static files behind nginx (non-root).
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS prod
+# Mainline (nginx's recommended line; it gets fixes first. 1.27 is no longer rebuilt),
+# plus Alpine fixes published since the image was built. Runs as the unprivileged user.
+FROM nginxinc/nginx-unprivileged:mainline-alpine AS prod
+USER root
+RUN apk upgrade --no-cache
+USER 101
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080

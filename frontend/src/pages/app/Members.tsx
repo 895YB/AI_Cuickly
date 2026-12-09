@@ -13,6 +13,7 @@ import {
 } from "../../components/ui.tsx";
 import { ROLE_LABELS, api, type Invitation, type Member, type Role } from "../../lib/api.ts";
 import { can } from "../../lib/permissions.ts";
+import { NoAccess } from "../../components/NoAccess.tsx";
 import { useSession } from "../../lib/sessionContext.ts";
 
 const ROLES = Object.keys(ROLE_LABELS) as Role[];
@@ -20,15 +21,18 @@ const ROLES = Object.keys(ROLE_LABELS) as Role[];
 export function Members() {
   const session = useSession();
   const myRole = session.currentOrg?.role;
+  const canRead = can(myRole, "members:read");
   const canWrite = can(myRole, "members:write");
   const queryClient = useQueryClient();
   const members = useQuery({
     queryKey: ["members"],
     queryFn: () => api<Member[]>("/api/v1/members"),
+    enabled: canRead,
   });
   const invitations = useQuery({
     queryKey: ["invitations"],
     queryFn: () => api<Invitation[]>("/api/v1/invitations"),
+    enabled: canRead,
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["members"] });
 
@@ -41,6 +45,8 @@ export function Members() {
     mutationFn: (id: string) => api(`/api/v1/members/${id}`, { method: "DELETE" }),
     onSettled: refresh,
   });
+
+  if (!canRead) return <NoAccess what="Members" />;
 
   return (
     <div className="flex max-w-5xl flex-col gap-8">

@@ -31,3 +31,30 @@ def test_production_settings_load_from_environment(monkeypatch: pytest.MonkeyPat
     settings = Settings(_env_file=None)
     assert settings.log_json is True
     assert settings.is_production
+
+
+PRODUCTION = {
+    "APP_ENV": "production",
+    "AUTH_PROVIDER": "workos",
+    "WORKOS_CLIENT_ID": "client_x",
+    "WORKOS_API_KEY": "sk_x",
+    "SESSION_SECRET": "p" * 48,
+    "COOKIE_SECURE": "true",
+}
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "reason"),
+    [
+        ("AUTH_PROVIDER", "dev", "AUTH_PROVIDER=dev"),
+        ("SESSION_SECRET", "short", "at least 32"),
+        ("COOKIE_SECURE", "false", "COOKIE_SECURE"),
+    ],
+)
+def test_production_refuses_unsafe_settings(
+    monkeypatch: pytest.MonkeyPatch, key: str, value: str, reason: str
+) -> None:
+    for k, v in {**PRODUCTION, key: value}.items():
+        monkeypatch.setenv(k, v)
+    with pytest.raises(ValueError, match=reason):
+        Settings(_env_file=None)
