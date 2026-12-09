@@ -55,7 +55,7 @@ DEFAULTS: dict[str, Any] = {
     "model_mix_min_usd": Decimal(100),
     "model_mix_min_pct": 30,
 }
-SEAT_CATEGORY = {"github_copilot": "coding_assistant"}
+SEAT_CATEGORY = {"github_copilot": "coding_assistant", "cursor": "coding_assistant"}
 
 
 def window(today: date) -> tuple[date, date]:

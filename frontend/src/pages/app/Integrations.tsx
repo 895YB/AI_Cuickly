@@ -24,6 +24,7 @@ import {
   type Integration,
   type Project,
   type Provider,
+  type ProviderInfo,
   type SyncRun,
 } from "../../lib/api.ts";
 import { formatAmount } from "../../lib/money.ts";
@@ -82,7 +83,7 @@ export function Integrations() {
       {isDemo && (
         <Banner kind="demo">
           The demo workspace shows invented data and cannot connect real providers. Switch to your
-          own organization to connect OpenAI, Anthropic or GitHub Copilot.
+          own organization to connect one.
         </Banner>
       )}
       <ErrorNote error={integrations.error} onRetry={() => void integrations.refetch()} />
@@ -99,8 +100,7 @@ export function Integrations() {
         !list.length &&
         !canWrite && (
           <Empty title="No providers connected yet">
-            Ask an owner or admin of this organization to connect OpenAI, Anthropic or GitHub
-            Copilot.
+            Ask an owner or admin of this organization to connect a provider.
           </Empty>
         )
       )}
@@ -112,10 +112,30 @@ export function Integrations() {
   );
 }
 
-const KEY_HELP: Record<
-  Provider,
-  { label: string; short: string; where: string; prefixes: string[]; wrong: string; name: string }
-> = {
+type Field = {
+  key: string;
+  label: string;
+  placeholder?: string;
+  hint: string;
+  required?: boolean;
+  defaultValue?: string;
+};
+
+type Help = {
+  label: string; // the secret's name
+  short: string; // short form, for buttons
+  where: string;
+  prefixes: string[]; // expected starts of the secret; empty means no check
+  wrong: string;
+  name: string;
+  reads: string; // what Cairn reads, shown before connecting
+  fields?: Field[]; // non-secret settings
+  keyFile?: boolean; // the secret is a JSON key file
+  notes?: string;
+  spend: boolean; // reports money
+};
+
+const KEY_HELP: Record<Provider, Help> = {
   openai: {
     label: "OpenAI Admin key",
     short: "Admin key",
@@ -123,6 +143,9 @@ const KEY_HELP: Record<
     prefixes: ["sk-admin-"],
     wrong: "Admin keys start with sk-admin-. A regular API key cannot read usage.",
     name: "OpenAI",
+    reads:
+      "Cairn reads usage, cost, projects and API key names. It never sends prompts and never changes anything in your account. Admin keys can do more than Cairn uses, so create one only for Cairn and revoke it if you disconnect.",
+    spend: true,
   },
   anthropic: {
     label: "Anthropic Admin API key",
@@ -131,6 +154,11 @@ const KEY_HELP: Record<
     prefixes: ["sk-ant-admin"],
     wrong: "Admin keys start with sk-ant-admin. A regular API key cannot read usage.",
     name: "Anthropic",
+    reads:
+      "Cairn reads usage, cost, workspaces and API key names. It never sends prompts and never changes anything in your account. Admin keys can do more than Cairn uses, so create one only for Cairn and revoke it if you disconnect.",
+    notes:
+      "Anthropic's cost API reports from January 1, 2026 and at most 364 days back, so older history is not available.",
+    spend: true,
   },
   github_copilot: {
     label: "GitHub personal access token",
@@ -140,18 +168,182 @@ const KEY_HELP: Record<
     prefixes: ["ghp_", "github_pat_"],
     wrong: "GitHub tokens start with ghp_ or github_pat_.",
     name: "GitHub Copilot",
+    reads:
+      "Cairn reads Copilot seat assignments and the daily per-user usage report. It never reads code or prompts and never changes seats. Create the token only for Cairn and revoke it if you disconnect.",
+    notes:
+      "GitHub keeps daily Copilot usage reports from October 10, 2025, for about a year. The organization's \"Copilot usage metrics\" policy must be enabled, and each day's report appears the next day.",
+    spend: false,
+  },
+  cursor: {
+    label: "Cursor Admin API key",
+    short: "Admin key",
+    where:
+      "A team admin creates one in the Cursor dashboard → Settings → Advanced → Admin API keys. Billing data needs a key with a read or admin scope.",
+    prefixes: [],
+    wrong: "",
+    name: "Cursor",
+    reads:
+      "Cairn reads team members, each member's daily usage counts and the team's billing items. It never reads code or prompts and never changes the team. Only on-demand charges count as spend: usage included in seats is covered by the seat price you enter as a subscription.",
+    notes:
+      "Cursor is now called Grok Build; the Admin API is unchanged. Cursor asks for at most one poll an hour, which is how often Cairn syncs. People are matched by email.",
+    spend: true,
+  },
+  azure_openai: {
+    label: "Client secret value",
+    short: "Client secret",
+    where:
+      "Create an app registration in Microsoft Entra ID, add a client secret, and give the app the Cost Management Reader role on the subscription.",
+    prefixes: [],
+    wrong: "",
+    name: "Azure OpenAI",
+    reads:
+      "Cairn reads daily cost from Azure Cost Management for one subscription or resource group, filtered to one resource type and grouped by resource group. It reads no prompts and changes nothing.",
+    fields: [
+      {
+        key: "tenant_id",
+        label: "Directory (tenant) ID",
+        placeholder: "00000000-0000-0000-0000-000000000000",
+        hint: "On the app registration's overview page.",
+        required: true,
+      },
+      {
+        key: "client_id",
+        label: "Application (client) ID",
+        placeholder: "00000000-0000-0000-0000-000000000000",
+        hint: "On the app registration's overview page.",
+        required: true,
+      },
+      {
+        key: "scope",
+        label: "Scope",
+        placeholder: "subscriptions/<subscription ID>",
+        hint: "A subscription, optionally followed by /resourceGroups/<name>.",
+        required: true,
+      },
+      {
+        key: "resource_type",
+        label: "Resource type",
+        defaultValue: "microsoft.cognitiveservices/accounts",
+        hint: "Where Azure OpenAI costs appear. To confirm in Cost analysis on your first sync.",
+      },
+    ],
+    notes:
+      "Amounts billed in a currency other than USD are left out of every total and flagged, never converted.",
+    spend: true,
+  },
+  aws_bedrock: {
+    label: "IAM role ARN",
+    short: "Role",
+    where:
+      "Create a role Cairn can assume with the trust policy below and permission for ce:GetCostAndUsage and ce:GetDimensionValues. Cairn never holds a long-lived key of yours.",
+    prefixes: ["arn:aws:iam::"],
+    wrong: "Role ARNs look like arn:aws:iam::123456789012:role/CairnCostReader.",
+    name: "AWS Bedrock",
+    reads:
+      "Cairn reads daily Amazon Bedrock cost by usage type and account from AWS Cost Explorer (unblended, before credits). It reads no prompts and changes nothing. AWS charges a small fee for each Cost Explorer request; a sync makes a few.",
+    spend: true,
+  },
+  google_vertex: {
+    label: "Service account JSON key",
+    short: "Key",
+    where:
+      "Create a service account with BigQuery Data Viewer on the billing export dataset and BigQuery Job User on the project, then create a JSON key for it.",
+    prefixes: [],
+    wrong: "",
+    name: "Google Vertex AI",
+    reads:
+      "Cairn queries your Cloud Billing export in BigQuery for Vertex AI and Gemini cost by SKU and project, net of credits. It reads no prompts and changes nothing.",
+    keyFile: true,
+    fields: [
+      {
+        key: "table",
+        label: "Billing export table",
+        placeholder: "project.dataset.gcp_billing_export_v1_XXXXXX_XXXXXX_XXXXXX",
+        hint: "The standard usage cost export. Turn it on under Billing → Billing export.",
+        required: true,
+      },
+      {
+        key: "services",
+        label: "Services",
+        defaultValue: "Vertex AI, Gemini API",
+        hint: "Service names as they appear in the export, comma-separated. To confirm on your first sync.",
+      },
+    ],
+    notes:
+      "The export starts on the day it is turned on and usually lags about a day. Amounts in a currency other than USD are left out and flagged, never converted.",
+    spend: true,
+  },
+  google_workspace: {
+    label: "Service account JSON key",
+    short: "Key",
+    where:
+      "Create a service account, then in the Admin console grant it domain-wide delegation for the scope https://www.googleapis.com/auth/admin.directory.user.readonly only.",
+    prefixes: [],
+    wrong: "",
+    name: "Google Workspace",
+    reads:
+      'Cairn reads your user directory (names, emails, departments, titles, suspended or not) to fill in People. People without a team join "<Department> (Google Workspace)"; teams you chose by hand are never changed, and nobody is deleted.',
+    keyFile: true,
+    fields: [
+      {
+        key: "admin_email",
+        label: "Admin to act for",
+        placeholder: "admin@your-company.com",
+        hint: "A Workspace admin who can read users. Cairn only reads.",
+        required: true,
+      },
+    ],
+    spend: false,
   },
 };
+
+const PROVIDER_ORDER: Provider[] = [
+  "openai",
+  "anthropic",
+  "github_copilot",
+  "cursor",
+  "azure_openai",
+  "aws_bedrock",
+  "google_vertex",
+  "google_workspace",
+];
+
+function BetaChip() {
+  return (
+    <Chip title="Built from the provider's current documentation and tested against faithful fakes, but not yet against a real account.">
+      Beta
+    </Chip>
+  );
+}
+
+function initialConfig(provider: Provider): Record<string, string> {
+  return Object.fromEntries(
+    (KEY_HELP[provider].fields ?? []).map((f) => [f.key, f.defaultValue ?? ""]),
+  );
+}
 
 function ConnectForm({ onDone, onCancel }: { onDone: () => void; onCancel?: () => void }) {
   const qc = useQueryClient();
   const [provider, setProvider] = useState<Provider>("openai");
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
+  const [keyFile, setKeyFile] = useState("");
   const [account, setAccount] = useState("");
+  const [config, setConfig] = useState<Record<string, string>>({});
   const [days, setDays] = useState(90);
+  const providers = useQuery({
+    queryKey: ["integration-providers"],
+    queryFn: () => api<ProviderInfo[]>("/api/v1/integrations/providers"),
+  });
+  const info = providers.data?.find((p) => p.provider === provider);
   const help = KEY_HELP[provider];
   const isCopilot = provider === "github_copilot";
+  const choose = (next: Provider) => {
+    setProvider(next);
+    setKey("");
+    setKeyFile("");
+    setConfig(initialConfig(next));
+  };
   const connect = useMutation({
     mutationFn: () =>
       api<Integration>("/api/v1/integrations", {
@@ -162,21 +354,30 @@ function ConnectForm({ onDone, onCancel }: { onDone: () => void; onCancel?: () =
           api_key: key.trim(),
           backfill_days: days,
           ...(isCopilot ? { account: account.trim() } : {}),
+          ...(help.fields ? { config } : {}),
         },
       }),
     onSuccess: () => {
       setKey("");
+      setKeyFile("");
       refreshAll(qc);
       onDone();
     },
-    onError: () => setKey(""), // never keep a rejected key on screen
+    onError: () => {
+      setKey(""); // never keep a rejected secret on screen
+      setKeyFile("");
+    },
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
     connect.mutate();
   };
   const wrongPrefix =
-    key.trim().length > 6 && !help.prefixes.some((prefix) => key.trim().startsWith(prefix));
+    help.prefixes.length > 0 &&
+    key.trim().length > 6 &&
+    !help.prefixes.some((prefix) => key.trim().startsWith(prefix));
+  const missing = (help.fields ?? []).some((f) => f.required && !config[f.key]?.trim());
+  const unusable = info !== undefined && !info.usable;
   return (
     <form
       onSubmit={submit}
@@ -184,22 +385,34 @@ function ConnectForm({ onDone, onCancel }: { onDone: () => void; onCancel?: () =
       autoComplete="off"
     >
       <div>
-        <h2 className="text-sm font-medium">Connect a provider</h2>
-        <p className="mt-1 text-sm text-muted">
-          {isCopilot
-            ? "Cairn reads Copilot seat assignments and the daily per-user usage report. It never reads code or prompts and never changes seats. Create the token only for Cairn and revoke it if you disconnect."
-            : "Cairn reads usage, cost, projects or workspaces, and API key names. It never sends prompts and never changes anything in your provider account. Admin keys can do more than Cairn uses, so create one only for Cairn and revoke it if you disconnect."}
-        </p>
+        <h2 className="flex items-center gap-2 text-sm font-medium">
+          Connect a provider {info?.status === "beta" && <BetaChip />}
+        </h2>
+        <p className="mt-1 text-sm text-muted">{help.reads}</p>
       </div>
+      {info?.status === "beta" && (
+        <Banner kind="info">
+          Beta: not yet tested on a real account. Cairn built this connector from {help.name}'s
+          current documentation. If something looks wrong after the first sync, check it against{" "}
+          {help.name}'s own console before relying on it.
+        </Banner>
+      )}
+      {unusable && info.note && <Banner kind="stale">{info.note}</Banner>}
       <div className="grid gap-3 sm:grid-cols-2">
         <Select
           label="Provider"
           value={provider}
-          onChange={(e) => setProvider(e.target.value as Provider)}
+          onChange={(e) => choose(e.target.value as Provider)}
         >
-          <option value="openai">OpenAI</option>
-          <option value="anthropic">Anthropic</option>
-          <option value="github_copilot">GitHub Copilot</option>
+          {PROVIDER_ORDER.map((p) => {
+            const status = providers.data?.find((x) => x.provider === p)?.status;
+            return (
+              <option key={p} value={p}>
+                {KEY_HELP[p].name}
+                {status === "beta" ? " (beta)" : ""}
+              </option>
+            );
+          })}
         </Select>
         {isCopilot && (
           <TextInput
@@ -221,21 +434,55 @@ function ConnectForm({ onDone, onCancel }: { onDone: () => void; onCancel?: () =
           onChange={(e) => setName(e.target.value)}
           hint="To tell several accounts of one provider apart."
         />
-        <TextInput
-          label={help.label}
-          type="password"
-          required
-          minLength={8}
-          autoComplete="new-password"
-          spellCheck={false}
-          value={key}
-          onChange={(e) => setKey(e.target.value)}
-          hint={
-            wrongPrefix
-              ? help.wrong
-              : `${help.where} It is encrypted at rest and never shown again.`
-          }
-        />
+        {(help.fields ?? []).map((f) => (
+          <TextInput
+            key={`${provider}-${f.key}`}
+            label={f.label}
+            required={f.required}
+            maxLength={500}
+            spellCheck={false}
+            placeholder={f.placeholder}
+            value={config[f.key] ?? ""}
+            onChange={(e) => setConfig((c) => ({ ...c, [f.key]: e.target.value }))}
+            hint={f.hint}
+          />
+        ))}
+        {help.keyFile ? (
+          <TextInput
+            key={`${provider}-file`}
+            label={help.label}
+            type="file"
+            accept="application/json,.json"
+            required
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              setKeyFile(file?.name ?? "");
+              if (!file) return setKey("");
+              void file.text().then(setKey);
+            }}
+            hint={
+              keyFile
+                ? `${keyFile} is read in your browser and sent once over HTTPS. It is encrypted at rest and never shown again. ${help.where}`
+                : `${help.where} The file is encrypted at rest and never shown again.`
+            }
+          />
+        ) : (
+          <TextInput
+            label={help.label}
+            type={provider === "aws_bedrock" ? "text" : "password"}
+            required
+            minLength={8}
+            autoComplete="new-password"
+            spellCheck={false}
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            hint={
+              wrongPrefix
+                ? help.wrong
+                : `${help.where}${provider === "aws_bedrock" ? "" : " It is encrypted at rest and never shown again."}`
+            }
+          />
+        )}
         <Select
           label="History to import"
           value={String(days)}
@@ -247,25 +494,22 @@ function ConnectForm({ onDone, onCancel }: { onDone: () => void; onCancel?: () =
           <option value="365">Last 365 days</option>
         </Select>
       </div>
-      {isCopilot && (
-        <p className="text-xs text-muted">
-          GitHub keeps daily Copilot usage reports from October 10, 2025, for about a year. The
-          organization's "Copilot usage metrics" policy must be enabled, and each day's report
-          appears the next day.
-        </p>
+      {provider === "aws_bedrock" && info?.setup.external_id && (
+        <AwsTrust externalId={info.setup.external_id} principal={info.setup.principal_arn} />
       )}
-      {provider === "anthropic" && (
-        <p className="text-xs text-muted">
-          Anthropic's cost API reports from January 1, 2026 and at most 364 days back, so older
-          history is not available.
-        </p>
-      )}
+      {help.notes && <p className="text-xs text-muted">{help.notes}</p>}
       <ErrorNote error={connect.error} />
       <div className="flex gap-2">
         <Button
           type="submit"
           variant="primary"
-          disabled={connect.isPending || !key.trim() || (isCopilot && !account.trim())}
+          disabled={
+            connect.isPending ||
+            unusable ||
+            missing ||
+            !key.trim() ||
+            (isCopilot && !account.trim())
+          }
         >
           <KeyRound aria-hidden="true" className="size-4" />
           {connect.isPending
@@ -279,6 +523,37 @@ function ConnectForm({ onDone, onCancel }: { onDone: () => void; onCancel?: () =
         )}
       </div>
     </form>
+  );
+}
+
+/** The trust policy the customer's role needs: Cairn's principal and this org's external ID. */
+function AwsTrust({ externalId, principal }: { externalId: string; principal?: string }) {
+  const policy = JSON.stringify(
+    {
+      Version: "2012-10-17",
+      Statement: [
+        {
+          Effect: "Allow",
+          Principal: { AWS: principal ?? "<Cairn's AWS principal: ask your Cairn administrator>" },
+          Action: "sts:AssumeRole",
+          Condition: { StringEquals: { "sts:ExternalId": externalId } },
+        },
+      ],
+    },
+    null,
+    2,
+  );
+  return (
+    <div className="flex flex-col gap-2 border-l-2 border-line pl-3 text-sm">
+      <p>
+        External ID for this organization: <span className="font-mono">{externalId}</span>
+      </p>
+      <p className="text-xs text-muted">
+        Only a request carrying this ID can assume the role, so another Cairn customer cannot point
+        Cairn at your account. Trust policy for the role:
+      </p>
+      <pre className="overflow-x-auto bg-raised p-3 font-mono text-xs">{policy}</pre>
+    </div>
   );
 }
 
@@ -334,6 +609,7 @@ function IntegrationPanel({
       title={
         <span className="flex flex-wrap items-center gap-3">
           <span className="text-base">{label}</span>
+          {i.provider_status === "beta" && <BetaChip />}
           <StatusChip status={i.health} />
         </span>
       }
@@ -400,9 +676,16 @@ function IntegrationPanel({
             <span className="font-mono">{i.account}</span>
           </Fact>
         )}
-        <Fact label={help.short}>
-          <span className="font-mono">…{i.credential_hint}</span>
-        </Fact>
+        {Object.entries(i.config).map(([k, v]) => (
+          <Fact key={k} label={help.fields?.find((f) => f.key === k)?.label ?? k}>
+            <span className="font-mono text-xs break-all">{v}</span>
+          </Fact>
+        ))}
+        {i.credential_hint && (
+          <Fact label={help.short}>
+            <span className="font-mono">…{i.credential_hint}</span>
+          </Fact>
+        )}
         <Fact label="Last successful sync">
           {i.last_success_at ? timeAgo(i.last_success_at) : "Not yet"}
         </Fact>
@@ -414,16 +697,24 @@ function IntegrationPanel({
             </span>
           )}
         </Fact>
-        {seatBased ? (
+        {seatBased && (
           <Fact label="Assigned seats">
             <span className="num">{i.seats}</span>{" "}
             <Link to="/app/adoption" className="text-xs text-accent-text hover:underline">
               See adoption
             </Link>
           </Fact>
-        ) : (
-          <Fact label="Spend, last 30 days">
+        )}
+        {help.spend && (
+          <Fact label={seatBased ? "On-demand spend, 30 days" : "Spend, last 30 days"}>
             <span className="num">{formatAmount(i.spend_30d)}</span>
+          </Fact>
+        )}
+        {i.provider === "google_workspace" && (
+          <Fact label="Fills in">
+            <Link to="/app/settings/directory" className="text-accent-text hover:underline">
+              People and teams
+            </Link>
           </Fact>
         )}
       </dl>
@@ -483,19 +774,36 @@ function RotateKey({ integration, onDone }: { integration: Integration; onDone: 
       className="flex flex-col gap-3 border border-line p-4"
     >
       <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-        <TextInput
-          label={`New ${KEY_HELP[integration.provider].label}`}
-          type="password"
-          required
-          minLength={8}
-          autoComplete="new-password"
-          spellCheck={false}
-          value={key}
-          onChange={(e) => setKey(e.target.value)}
-          hint={`The new ${KEY_HELP[integration.provider].short.toLowerCase()} is checked with the provider before it replaces the old one.`}
-        />
+        {KEY_HELP[integration.provider].keyFile ? (
+          <TextInput
+            label={`New ${KEY_HELP[integration.provider].label}`}
+            type="file"
+            accept="application/json,.json"
+            required
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (!file) return setKey("");
+              void file.text().then(setKey);
+            }}
+            hint="The new key is checked with the provider before it replaces the old one."
+          />
+        ) : (
+          <TextInput
+            label={`New ${KEY_HELP[integration.provider].label}`}
+            type="password"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            spellCheck={false}
+            value={key}
+            onChange={(e) => setKey(e.target.value)}
+            hint={`The new ${KEY_HELP[integration.provider].short.toLowerCase()} is checked with the provider before it replaces the old one.`}
+          />
+        )}
         <Button type="submit" variant="primary" disabled={rotate.isPending || !key.trim()}>
-          {rotate.isPending ? "Checking…" : "Replace key"}
+          {rotate.isPending
+            ? "Checking…"
+            : `Replace ${KEY_HELP[integration.provider].short.toLowerCase()}`}
         </Button>
       </div>
       <ErrorNote error={rotate.error} />

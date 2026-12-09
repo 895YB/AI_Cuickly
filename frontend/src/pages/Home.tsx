@@ -20,16 +20,18 @@ const SLIPS = [
   { name: "Expense reports", line: "ChatGPT Plus · reimbursed", r: "1.5deg" },
 ];
 
-const INTEGRATIONS = [
-  "OpenAI",
-  "Anthropic",
-  "GitHub Copilot",
-  "Cursor",
-  "Azure OpenAI",
-  "AWS Bedrock",
-  "Google Vertex AI",
-  "Google Workspace (directory)",
-  "CSV upload (spend)",
+// "Available": tested against a real account. "Beta": built from the provider's documentation,
+// not yet tested against a real account. Keep in step with PROVIDER_STATUS in the backend.
+const INTEGRATIONS: [string, "Available" | "Beta" | "Planned"][] = [
+  ["OpenAI", "Available"],
+  ["Anthropic", "Available"],
+  ["GitHub Copilot", "Beta"],
+  ["Cursor", "Beta"],
+  ["Azure OpenAI", "Beta"],
+  ["AWS Bedrock", "Beta"],
+  ["Google Vertex AI", "Beta"],
+  ["Google Workspace (directory)", "Beta"],
+  ["CSV upload (spend)", "Planned"],
 ];
 
 const WORKSPACES: [string, string, string, string][] = [
@@ -335,17 +337,18 @@ export function Home() {
             </ol>
             <h3 className="mt-14 text-sm font-medium">Integrations</h3>
             <p className="mt-1 text-sm text-muted">
-              Cairn is pre-release. Each connector is tested against a real account before it is
-              marked available.
+              Cairn is pre-release. A connector is marked available only after it has been tested
+              against a real account. Beta connectors are built from the provider's documentation
+              and are waiting for that test.
             </p>
             <ul className="mt-5 grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
-              {INTEGRATIONS.map((name) => (
+              {INTEGRATIONS.map(([name, status]) => (
                 <li
                   key={name}
                   className="flex items-center justify-between border-b border-line py-3 text-sm"
                 >
                   {name}
-                  <Chip>Planned</Chip>
+                  <Chip>{status}</Chip>
                 </li>
               ))}
             </ul>

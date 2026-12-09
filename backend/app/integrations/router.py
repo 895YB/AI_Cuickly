@@ -6,6 +6,7 @@ Every change is audited without the secret.
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -19,10 +20,17 @@ from sqlalchemy.exc import IntegrityError
 from app.adoption.models import Seat
 from app.audit import service as audit
 from app.auth.deps import DB
+from app.core.config import get_settings
 from app.core.ratelimit import enforce_rate_limit
 from app.directory.models import Project
 from app.integrations import tasks
-from app.integrations.connectors import PROVIDER_NAMES, SEAT_PROVIDERS, get_connector
+from app.integrations.connectors import (
+    PROVIDER_NAMES,
+    PROVIDER_STATUS,
+    SEAT_PROVIDERS,
+    get_connector,
+)
+from app.integrations.connectors.aws_bedrock import external_id as aws_external_id
 from app.integrations.connectors.base import ConnectorError
 from app.integrations.models import (
     AttributionRule,
@@ -57,10 +65,35 @@ def _now() -> datetime:
 # ---------- Schemas ----------
 
 
+ProviderKey = Literal[
+    "openai",
+    "anthropic",
+    "github_copilot",
+    "cursor",
+    "azure_openai",
+    "aws_bedrock",
+    "google_vertex",
+    "google_workspace",
+]
+# Non-secret settings each provider accepts, and the ones it requires.
+CONFIG_FIELDS: dict[str, tuple[set[str], set[str]]] = {
+    "azure_openai": (
+        {"tenant_id", "client_id", "scope", "resource_type"},
+        {"tenant_id", "client_id", "scope"},
+    ),
+    "google_vertex": ({"table", "project", "services", "location"}, {"table"}),
+    "google_workspace": ({"admin_email"}, {"admin_email"}),
+}
+
+
 class IntegrationCreate(BaseModel):
-    provider: Literal["openai", "anthropic", "github_copilot"]
+    provider: ProviderKey
     name: str = Field(min_length=1, max_length=120)
-    api_key: str = Field(min_length=8, max_length=500)
+    # The secret: an API key, a client secret, a role ARN or a service account JSON key.
+    api_key: str = Field(min_length=8, max_length=20_000)
+    config: dict[str, Annotated[str, Field(max_length=500)]] = Field(
+        default_factory=dict, max_length=10
+    )
     backfill_days: int = Field(default=90, ge=1, le=365)
     # GitHub organization login (GitHub Copilot only).
     account: str | None = Field(
@@ -73,6 +106,14 @@ class IntegrationCreate(BaseModel):
             raise ValueError("Enter the GitHub organization for GitHub Copilot.")
         if self.provider != "github_copilot":
             self.account = None
+        allowed, required = CONFIG_FIELDS.get(self.provider, (set(), set()))
+        unknown = set(self.config) - allowed
+        if unknown:
+            raise ValueError(f"Unknown settings for this provider: {', '.join(sorted(unknown))}.")
+        self.config = {k: v.strip() for k, v in self.config.items() if v.strip()}
+        missing = required - set(self.config)
+        if missing:
+            raise ValueError(f"Missing settings: {', '.join(sorted(missing))}.")
         return self
 
 
@@ -82,7 +123,7 @@ class IntegrationUpdate(BaseModel):
 
 
 class CredentialUpdate(BaseModel):
-    api_key: str = Field(min_length=8, max_length=500)
+    api_key: str = Field(min_length=8, max_length=20_000)
 
 
 class Reconciliation(BaseModel):
@@ -115,7 +156,9 @@ class IntegrationOut(BaseModel):
     id: uuid.UUID
     provider: str
     provider_name: str
+    provider_status: str  # available | beta
     name: str
+    config: dict[str, str]
     status: str  # active | paused
     health: str  # syncing | healthy | stale | failing | paused
     credential_hint: str
@@ -225,14 +268,30 @@ async def _get(db: DB, ctx: OrgContext, integration_id: uuid.UUID) -> Integratio
     return integration
 
 
-async def _validate_key(provider: str, secret: str, account: str | None) -> None:
-    connector = get_connector(provider, secret, account)
+async def _validate_key(
+    provider: str, secret: str, account: str | None, config: dict[str, str], org_id: uuid.UUID
+) -> None:
+    try:
+        connector = get_connector(provider, secret, account, config, str(org_id))
+    except ConnectorError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, redact(exc.message, secret)) from exc
     try:
         await connector.validate()
     except ConnectorError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, redact(exc.message, secret)) from exc
     finally:
         await connector.aclose()
+
+
+def _hint(provider: str, secret: str) -> str:
+    """The last characters of something that identifies the credential without exposing it."""
+    if provider in ("google_vertex", "google_workspace"):
+        try:
+            key_id = json.loads(secret).get("private_key_id")
+        except (ValueError, AttributeError):
+            key_id = None
+        return last_four(str(key_id)) if key_id else ""
+    return last_four(secret)
 
 
 async def _out(db: DB, integrations: list[Integration]) -> list[IntegrationOut]:
@@ -271,7 +330,9 @@ async def _out(db: DB, integrations: list[Integration]) -> list[IntegrationOut]:
                 id=integration.id,
                 provider=integration.provider,
                 provider_name=PROVIDER_NAMES[integration.provider],
+                provider_status=PROVIDER_STATUS[integration.provider],
                 name=integration.name,
+                config=integration.config or {},
                 status=integration.status,
                 health=health(integration, now),
                 credential_hint=integration.credential_hint,
@@ -297,12 +358,50 @@ def _snapshot(integration: Integration) -> dict[str, object]:
         "provider": integration.provider,
         "name": integration.name,
         "account": integration.account,
+        "config": integration.config,
         "status": integration.status,
         "credential_hint": integration.credential_hint,
     }
 
 
 # ---------- Integrations ----------
+
+
+class ProviderOut(BaseModel):
+    provider: str
+    name: str
+    status: str  # available | beta
+    usable: bool  # False when this installation lacks something the connector needs
+    note: str | None
+    setup: dict[str, str]  # values the customer needs for setup (AWS trust policy)
+
+
+@router.get("/integrations/providers", response_model=list[ProviderOut])
+async def list_providers(ctx: Reader) -> list[ProviderOut]:
+    settings = get_settings()
+    aws_ready = bool(settings.aws_access_key_id and settings.aws_secret_access_key)
+    out = []
+    for key, name in PROVIDER_NAMES.items():
+        setup: dict[str, str] = {}
+        usable, note = True, None
+        if key == "aws_bedrock":
+            setup = {"external_id": aws_external_id(str(ctx.org_id))}
+            if settings.aws_principal_arn:
+                setup["principal_arn"] = settings.aws_principal_arn
+            if not aws_ready:
+                usable = False
+                note = "This Cairn installation has no AWS identity configured."
+        out.append(
+            ProviderOut(
+                provider=key,
+                name=name,
+                status=PROVIDER_STATUS[key],
+                usable=usable,
+                note=note,
+                setup=setup,
+            )
+        )
+    return out
 
 
 @router.get("/integrations", response_model=list[IntegrationOut])
@@ -329,14 +428,15 @@ async def create_integration(
         )
     await enforce_rate_limit(request, f"integration-validate:{ctx.org_id}", 20, 3600)
     secret = body.api_key.strip()
-    await _validate_key(body.provider, secret, body.account)
+    await _validate_key(body.provider, secret, body.account, body.config, ctx.org_id)
     integration = Integration(
         org_id=ctx.org_id,
         provider=body.provider,
         name=body.name.strip(),
         account=body.account,
+        config=body.config,
         credential=b"",
-        credential_hint=last_four(secret),
+        credential_hint=_hint(body.provider, secret),
         created_by=ctx.user.id,
         sync_from=_now().date() - timedelta(days=body.backfill_days - 1),
     )
@@ -402,13 +502,15 @@ async def rotate_credential(
     integration = await _get(db, ctx, integration_id)
     await enforce_rate_limit(request, f"integration-validate:{ctx.org_id}", 20, 3600)
     secret = body.api_key.strip()
-    await _validate_key(integration.provider, secret, integration.account)
+    await _validate_key(
+        integration.provider, secret, integration.account, integration.config or {}, ctx.org_id
+    )
     before = _snapshot(integration)
     try:
         integration.credential = await encrypt_credential(db, ctx.org_id, integration.id, secret)
     except VaultUnavailable as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
-    integration.credential_hint = last_four(secret)
+    integration.credential_hint = _hint(integration.provider, secret)
     integration.last_error = None
     audit.record(
         db,

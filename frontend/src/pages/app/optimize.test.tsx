@@ -25,7 +25,7 @@ const SEATS: Recommendation = {
   ],
   evidence: [
     { label: "bob", detail: "Last active 2026-10-25" },
-    { label: "carol", detail: "Never used, assigned 2026-10-10" },
+    { label: "carol", detail: "No recorded activity, assigned 2026-10-10" },
   ],
   evidence_hidden: 0,
   status: "open",

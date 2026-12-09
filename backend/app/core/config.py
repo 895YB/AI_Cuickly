@@ -62,6 +62,13 @@ class Settings(BaseSettings):
     openai_base_url: str = "https://api.openai.com/v1"
     anthropic_base_url: str = "https://api.anthropic.com"
     github_api_url: str = "https://api.github.com"
+    # Cairn's own AWS identity, used only to assume each customer's read-only role for the
+    # AWS Bedrock connector. Without it, that connector cannot be used on this installation.
+    aws_access_key_id: str | None = None
+    aws_secret_access_key: SecretStr | None = None
+    aws_session_token: SecretStr | None = None
+    # Shown to customers for their role's trust policy, e.g. arn:aws:iam::123456789012:root
+    aws_principal_arn: str | None = None
     sync_interval_minutes: int = 60
     initial_backfill_days: int = 90
     # Days re-fetched before the last synced day, because providers revise recent figures.

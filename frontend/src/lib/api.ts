@@ -199,7 +199,25 @@ export type Overview = {
 };
 
 export type Health = "syncing" | "healthy" | "stale" | "failing" | "paused";
-export type Provider = "openai" | "anthropic" | "github_copilot";
+export type Provider =
+  | "openai"
+  | "anthropic"
+  | "github_copilot"
+  | "cursor"
+  | "azure_openai"
+  | "aws_bedrock"
+  | "google_vertex"
+  | "google_workspace";
+/** One provider Cairn can connect to. "beta": built from the provider's documentation and
+ *  tested against fakes only, not yet against a real account. */
+export type ProviderInfo = {
+  provider: Provider;
+  name: string;
+  status: "available" | "beta";
+  usable: boolean;
+  note: string | null;
+  setup: { external_id?: string; principal_arn?: string };
+};
 
 export type Reconciliation = {
   window_start: string;
@@ -213,7 +231,9 @@ export type Integration = {
   id: string;
   provider: Provider;
   provider_name: string;
+  provider_status: "available" | "beta";
   name: string;
+  config: Record<string, string>; // non-secret settings (scope, table, admin email)
   status: "active" | "paused";
   health: Health;
   credential_hint: string;

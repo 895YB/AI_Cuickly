@@ -115,7 +115,7 @@ def unused_seats(tools: list[SeatTool], days: int, today: date) -> list[Finding]
                         "label": s.login,
                         "detail": f"Last active {s.last_active.isoformat()}"
                         if s.last_active
-                        else "Never used"
+                        else "No recorded activity"
                         + (f", assigned {s.assigned.isoformat()}" if s.assigned else ""),
                     }
                     for s in sorted(idle, key=lambda s: (s.last_active or date.min, s.login))

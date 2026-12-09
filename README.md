@@ -3,7 +3,7 @@
 > *Know what every AI dollar buys.* One attributed, explainable USD ledger of spend across AI providers, models, seats and teams.
 > "Cairn" is a working codename (see `docs/phase-1/01-product-strategy.md` §9).
 
-**Status:** Phases 1–10 are on `main`. Phase 10 (Optimization: rules-based recommendations with their formulas and sources, decisions, measured realized savings, a price catalog you enter and a model comparison) is built and tested and awaits approval. Phase 6 is approved; its check against a real GitHub organization with Copilot seats is still pending.
+**Status:** Phases 1–10 are on `main` and approved. Phase 11 (more integrations) is on `main`, awaiting approval. Phase 6 is approved; its check against a real GitHub organization with Copilot seats is still pending.
 
 ## Build progress
 
@@ -20,10 +20,16 @@ Cairn is built in 13 phases. Each one ends with tests and an approval gate (`doc
 | 7. Cost | Cost explorer and breakdowns, token split, change explanation, month-end forecast with backtest, anomalies, budgets, alerts (in-app + email), CSV export, manual and CSV subscriptions | ✅ Approved |
 | 8. ROI | Measured unit costs (per 1M tokens, per seat, per active user), versioned and audited assumptions, estimated value and break-even minutes, always labelled EST | ✅ Approved |
 | 9. Control | Budgets, AI app registry (approved / under review / not approved / retired), alert rules (which alerts fire and who is emailed), team leads limited to their teams' spend, role matrix, audit log | ✅ Approved |
-| 10. Optimization | Unused seats, duplicate tools, idle keys, cheaper model candidates and budget risk, each with formula, inputs and sources; accept / dismiss / realized (measured); price catalog entered by you; model comparison | 🟡 On `main`, awaiting approval |
-| 11–13 | More integrations, testing and security hardening, production | Not started |
+| 10. Optimization | Unused seats, duplicate tools, idle keys, cheaper model candidates and budget risk, each with formula, inputs and sources; accept / dismiss / realized (measured); price catalog entered by you; model comparison | ✅ Approved |
+| 11. More integrations | Cursor (seats, activity, on-demand spend), Azure OpenAI, AWS Bedrock, Google Vertex AI / Gemini billing, Google Workspace directory; per-provider docs; Available / Beta labels | 🟡 On main, awaiting approval (Cursor live test pending; the other four are Beta) |
+| 12–13 | Testing and security hardening, production | Not started |
 
-**Phase 10 gate (proposed; the roadmap left it blank):** every recommendation shows its formula and each input with
+**Phase 11 gate (proposed in ADR 0011):** all five connectors on `main` with docs and tests; Cursor connected to a real
+team through the Integrations page, its seat count matching the Cursor dashboard and a month's on-demand spend matching the
+invoice within 0.5%, then marked *Available*. Azure OpenAI, AWS Bedrock, Google Vertex AI and Google Workspace stay *Beta*
+until a real account is available. See `docs/integrations/`.
+
+**Phase 10 gate (proposed in ADR 0010, approved):** every recommendation shows its formula and each input with
 its source; actions only record decisions and are audited; realized savings are measured from the data afterwards.
 Guide: `docs/optimization.md`. Decisions: `docs/adr/0010-optimization.md`.
 

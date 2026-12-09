@@ -182,6 +182,8 @@ describe("Copilot on other pages", () => {
       id: "int-2",
       provider: "github_copilot",
       provider_name: "GitHub Copilot",
+      provider_status: "beta",
+      config: {},
       name: "GitHub",
       status: "active",
       health: "healthy",

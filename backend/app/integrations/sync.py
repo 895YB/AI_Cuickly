@@ -23,8 +23,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.adoption.models import Seat, UserActivityDaily
 from app.core.config import get_settings
 from app.core.db import set_context
-from app.integrations.connectors import ACTIVITY_NORMALIZERS, NORMALIZERS, get_connector
+from app.integrations.connectors import (
+    ACTIVITY_NORMALIZERS,
+    DIRECTORY_PROVIDERS,
+    NORMALIZERS,
+    get_connector,
+)
 from app.integrations.connectors.base import ConnectorError, DiscoveredEntity, RawRow, SeatRow
+from app.integrations.directory_sync import upsert_directory
 from app.integrations.models import (
     AttributionRule,
     ExternalEntity,
@@ -78,10 +84,21 @@ async def run_sync(
     secret = ""
     try:
         secret = await decrypt_credential(db, org_id, integration.id, integration.credential)
-        connector = get_connector(integration.provider, secret, integration.account)
+        connector = get_connector(
+            integration.provider,
+            secret,
+            integration.account,
+            integration.config or {},
+            str(org_id),
+        )
         try:
             discovered = await connector.discover()
             seats = await connector.seats()
+            people = (
+                await connector.directory()  # type: ignore[attr-defined]
+                if integration.provider in DIRECTORY_PROVIDERS
+                else None
+            )
             rows = [row async for row in connector.fetch(start, end)]
             provider_total = await connector.provider_total(start, end)
             refreshed = getattr(connector, "data_refreshed_at", None)
@@ -101,17 +118,21 @@ async def run_sync(
     await replace_raw(db, integration, rows, start, end)
     if seats is not None:
         await upsert_seats(db, integration, seats, now)
+    fact_rows = held_out = 0
+    if people is not None:
+        fact_rows += await upsert_directory(db, integration.org_id, people)
     if integration.provider in ACTIVITY_NORMALIZERS:
-        fact_rows, held_out = await rebuild_activity(db, integration, start, end), 0
-    else:
-        fact_rows, held_out = await rebuild_facts(db, integration, start, end)
+        fact_rows += await rebuild_activity(db, integration, start, end)
+    if integration.provider in NORMALIZERS:
+        facts, held_out = await rebuild_facts(db, integration, start, end)
+        fact_rows += facts
     cairn_total = (
         await cost_total(db, integration.id, start, end) if provider_total is not None else None
     )
 
     run.status = "succeeded"
     run.finished_at = utc_now()
-    run.raw_records = len(rows)
+    run.raw_records = len(rows) if people is None else len(people)
     run.fact_rows = fact_rows
     run.held_out_rows = held_out
     run.provider_total_usd = provider_total
@@ -352,6 +373,7 @@ async def rebuild_facts(
         await db.execute(
             select(RawRecord.kind, RawRecord.day, RawRecord.payload).where(
                 RawRecord.integration_id == integration.id,
+                RawRecord.kind.in_(("cost", "usage")),  # per-user activity is rebuilt apart
                 RawRecord.day >= start,
                 RawRecord.day <= end,
             )

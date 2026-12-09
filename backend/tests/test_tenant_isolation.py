@@ -38,6 +38,7 @@ TENANT_GET_ENDPOINTS = [
     "/api/v1/inventory",
     "/api/v1/asset-graph",
     "/api/v1/integrations",
+    "/api/v1/integrations/providers",
     "/api/v1/external-entities",
     "/api/v1/attribution-rules",
     "/api/v1/adoption",

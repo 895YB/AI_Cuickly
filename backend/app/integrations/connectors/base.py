@@ -176,7 +176,8 @@ def provider_detail(body: Any, secret: str, limit: int = 300) -> str:
     if isinstance(body, dict):
         error = body.get("error")
         message = error.get("message") if isinstance(error, dict) else error
-        message = message or body.get("message")
+        # OAuth token errors (RFC 6749) put the readable text in error_description.
+        message = body.get("error_description") or message or body.get("message")
     if not isinstance(message, str):
         return ""
     text = " ".join(message.split())

@@ -2,6 +2,18 @@
 
 OpenAI and Anthropic are read for spend; GitHub Copilot is read for seats and adoption.
 
+Phase 11 connectors each have their own page. They are **Beta**: built from the provider's current documentation and
+tested against fakes that follow it, but not yet against a real account. Each page lists what to confirm on the first
+live test.
+
+| Provider | Reads | Status |
+|---|---|---|
+| [Cursor (Grok Build)](integrations/cursor.md) | Seats, daily per-person activity, on-demand charges | Beta |
+| [Azure OpenAI](integrations/azure-openai.md) | Daily cost by resource group (Cost Management) | Beta |
+| [AWS Bedrock](integrations/aws-bedrock.md) | Daily cost by usage type (Cost Explorer, via a role) | Beta |
+| [Google Vertex AI](integrations/google-vertex.md) | Daily cost by SKU (Cloud Billing export in BigQuery) | Beta |
+| [Google Workspace](integrations/google-workspace.md) | People, departments, suspended status | Beta |
+
 Cairn reads usage and cost through each provider's **admin API**. It never sends prompts and never changes anything in the
 provider account. Admin keys can do more than Cairn uses, so create a dedicated key for Cairn and revoke it if you disconnect.
 

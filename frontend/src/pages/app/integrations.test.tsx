@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "../../App.tsx";
-import type { AssetGraph, Integration, Inventory } from "../../lib/api.ts";
+import type { AssetGraph, Integration, Inventory, ProviderInfo } from "../../lib/api.ts";
 import { fold } from "../../lib/graph.ts";
 import { sumCents, toCents } from "../../lib/money.ts";
 import { ME_DEMO, ME_OWNER, NO_DATA, meWithRole, mockApi } from "../../test/mockApi.ts";
@@ -14,6 +14,8 @@ const INTEGRATION: Integration = {
   id: "int-1",
   provider: "openai",
   provider_name: "OpenAI",
+  provider_status: "available",
+  config: {},
   name: "Production",
   status: "active",
   health: "healthy",
@@ -39,6 +41,29 @@ const INTEGRATION: Integration = {
   held_out_rows: 0,
 };
 
+const BETA = [
+  "github_copilot",
+  "cursor",
+  "azure_openai",
+  "aws_bedrock",
+  "google_vertex",
+  "google_workspace",
+];
+const PROVIDERS: ProviderInfo[] = (
+  ["openai", "anthropic", ...BETA] as ProviderInfo["provider"][]
+).map((provider) => ({
+  provider,
+  name: provider,
+  status: BETA.includes(provider) ? "beta" : "available",
+  usable: true,
+  note: null,
+  setup:
+    provider === "aws_bedrock"
+      ? { external_id: "cairn-org-1", principal_arn: "arn:aws:iam::999999999999:root" }
+      : {},
+}));
+const PROVIDERS_ROUTE = { "GET /api/v1/integrations/providers": { status: 200, body: PROVIDERS } };
+
 const ATTRIBUTION = {
   "GET /api/v1/external-entities": { status: 200, body: [] },
   "GET /api/v1/attribution-rules": { status: 200, body: [] },
@@ -50,6 +75,7 @@ describe("Integrations", () => {
     const calls = mockApi({
       "GET /api/v1/me": { status: 200, body: ME_OWNER },
       "GET /api/v1/integrations": { status: 200, body: [] },
+      ...PROVIDERS_ROUTE,
       "POST /api/v1/integrations": {
         status: 400,
         body: { detail: "OpenAI rejected the key. Check that it is an Admin key." },
@@ -70,6 +96,7 @@ describe("Integrations", () => {
     mockApi({
       "GET /api/v1/me": { status: 200, body: ME_OWNER },
       "GET /api/v1/integrations": { status: 200, body: [] },
+      ...PROVIDERS_ROUTE,
     });
     renderWithProviders(<App />, { route: "/app/integrations" });
     await userEvent.selectOptions(await screen.findByLabelText("Provider"), "anthropic");
@@ -115,6 +142,90 @@ describe("Integrations", () => {
     expect(screen.getByText(/may have been revoked/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Sync now/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Connect a provider/ })).not.toBeInTheDocument();
+  });
+
+  it("labels beta connectors and sends their settings", async () => {
+    const calls = mockApi({
+      "GET /api/v1/me": { status: 200, body: ME_OWNER },
+      "GET /api/v1/integrations": { status: 200, body: [] },
+      ...PROVIDERS_ROUTE,
+      "POST /api/v1/integrations": { status: 400, body: { detail: "Azure rejected it." } },
+    });
+    renderWithProviders(<App />, { route: "/app/integrations" });
+    const select = await screen.findByLabelText("Provider");
+    await waitFor(() =>
+      expect(
+        within(select).getByRole("option", { name: "Azure OpenAI (beta)" }),
+      ).toBeInTheDocument(),
+    );
+    expect(within(select).getByRole("option", { name: "OpenAI" })).toBeInTheDocument();
+    await userEvent.selectOptions(select, "azure_openai");
+    expect(screen.getByText(/Beta: not yet tested on a real account/)).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Directory (tenant) ID"), "tenant-1");
+    await userEvent.type(screen.getByLabelText("Application (client) ID"), "client-1");
+    await userEvent.type(screen.getByLabelText("Scope"), "subscriptions/sub-1");
+    const secret = screen.getByLabelText("Client secret value");
+    expect(secret).toHaveAttribute("type", "password");
+    await userEvent.type(secret, "secret-value-1234");
+    await userEvent.click(screen.getByRole("button", { name: /Check client secret and connect/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Azure rejected it.");
+    expect(secret).toHaveValue("");
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.body).toMatchObject({
+      provider: "azure_openai",
+      api_key: "secret-value-1234",
+      config: {
+        tenant_id: "tenant-1",
+        client_id: "client-1",
+        scope: "subscriptions/sub-1",
+        resource_type: "microsoft.cognitiveservices/accounts",
+      },
+    });
+  });
+
+  it("shows the AWS external ID and trust policy", async () => {
+    mockApi({
+      "GET /api/v1/me": { status: 200, body: ME_OWNER },
+      "GET /api/v1/integrations": { status: 200, body: [] },
+      ...PROVIDERS_ROUTE,
+    });
+    renderWithProviders(<App />, { route: "/app/integrations" });
+    const select = await screen.findByLabelText("Provider");
+    await waitFor(() =>
+      expect(
+        within(select).getByRole("option", { name: "AWS Bedrock (beta)" }),
+      ).toBeInTheDocument(),
+    );
+    await userEvent.selectOptions(select, "aws_bedrock");
+    expect(screen.getByText("cairn-org-1")).toBeInTheDocument();
+    expect(document.querySelector("pre")?.textContent).toContain('"sts:ExternalId": "cairn-org-1"');
+    expect(document.querySelector("pre")?.textContent).toContain("arn:aws:iam::999999999999:root");
+  });
+
+  it("marks a beta integration and shows its settings", async () => {
+    mockApi({
+      "GET /api/v1/me": { status: 200, body: ME_OWNER },
+      "GET /api/v1/integrations": {
+        status: 200,
+        body: [
+          {
+            ...INTEGRATION,
+            provider: "google_vertex",
+            provider_name: "Google Vertex AI",
+            provider_status: "beta",
+            config: { table: "acme.billing.gcp_billing_export_v1_X" },
+            credential_hint: "abcd",
+            reconciliation: null,
+          },
+        ],
+      },
+      ...ATTRIBUTION,
+    });
+    renderWithProviders(<App />, { route: "/app/integrations" });
+    expect(await screen.findByText("Google Vertex AI · Production")).toBeInTheDocument();
+    expect(screen.getByText("Beta")).toBeInTheDocument();
+    expect(screen.getByText("acme.billing.gcp_billing_export_v1_X")).toBeInTheDocument();
+    expect(screen.getByText("Billing export table")).toBeInTheDocument();
   });
 
   it("does not offer connecting in the demo workspace", async () => {

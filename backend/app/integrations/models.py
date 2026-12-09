@@ -25,11 +25,21 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, TimestampMixin
 
-PROVIDERS = ("openai", "anthropic", "github_copilot")
+PROVIDERS = (
+    "openai",
+    "anthropic",
+    "github_copilot",
+    "cursor",
+    "azure_openai",
+    "aws_bedrock",
+    "google_vertex",
+    "google_workspace",
+)
 
 
 class OrgDataKey(TimestampMixin, Base):
@@ -49,7 +59,9 @@ class Integration(TimestampMixin, Base):
         UniqueConstraint("org_id", "id", name="uq_integrations_org_id_id"),
         ForeignKeyConstraint(["org_id"], ["organizations.id"], ondelete="CASCADE"),
         CheckConstraint(
-            "provider IN ('openai','anthropic','github_copilot')", name="provider_valid"
+            "provider IN ('openai','anthropic','github_copilot','cursor','azure_openai',"
+            "'aws_bedrock','google_vertex','google_workspace')",
+            name="provider_valid",
         ),
         CheckConstraint("status IN ('active','paused')", name="status_valid"),
         Index("uq_integrations_org_name", "org_id", text("lower(name)"), unique=True),
@@ -61,6 +73,11 @@ class Integration(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(120))
     # The provider-side account the credential is used for (the GitHub organization login).
     account: Mapped[str | None] = mapped_column(String(100))
+    # Non-secret connection settings (Azure scope, BigQuery table, Workspace admin, ...).
+    # Secrets never go here: they are in `credential`, encrypted.
+    config: Mapped[dict[str, str]] = mapped_column(
+        JSONB, default=dict, server_default=text("'{}'::jsonb")
+    )
     status: Mapped[str] = mapped_column(String(20), default="active", server_default="active")
     credential: Mapped[bytes] = mapped_column(LargeBinary)
     credential_hint: Mapped[str] = mapped_column(String(8), default="", server_default="")
