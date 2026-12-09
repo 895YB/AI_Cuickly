@@ -12,6 +12,7 @@ import {
 } from "../../components/ui.tsx";
 import { api, type EntityKind, type Inventory } from "../../lib/api.ts";
 import { formatAmount } from "../../lib/money.ts";
+import { EvidenceChip } from "../../components/chips.tsx";
 import { NAV } from "../../lib/nav.ts";
 import { useDateRange } from "../../lib/useDateRange.ts";
 
@@ -46,7 +47,11 @@ export function Visibility() {
 
   return (
     <div className="flex max-w-[1200px] flex-col gap-8">
-      <PageHeader title="Visibility" question={QUESTION} />
+      <PageHeader
+        title="Visibility"
+        question={QUESTION}
+        chips={data?.evidence === "demo" ? <EvidenceChip evidence="demo" /> : undefined}
+      />
       <ErrorNote error={query.error} onRetry={() => void query.refetch()} />
       {query.isPending ? (
         <Loading />
@@ -109,11 +114,19 @@ export function Visibility() {
           </Section>
           <AssetTable title="API keys" rows={keys} />
           <AssetTable title="Projects and workspaces" rows={scopes} />
-          <p className="text-xs text-muted">
-            Spend is measured from provider cost reports for {data.start} to {data.end} (UTC). Token
-            counts come from usage reports and are not available for every charge, for example web
-            search. GitHub Copilot seats and usage are on the Adoption page.
-          </p>
+          {data.evidence === "demo" ? (
+            <p className="text-xs text-muted">
+              Demo data for {data.start} to {data.end} (UTC): invented models, workspaces and API
+              keys with generic names, consistent with the demo Overview and Cost pages. Connect a
+              provider in a real organization to see your own.
+            </p>
+          ) : (
+            <p className="text-xs text-muted">
+              Spend is measured from provider cost reports for {data.start} to {data.end} (UTC).
+              Token counts come from usage reports and are not available for every charge, for
+              example web search. GitHub Copilot seats and usage are on the Adoption page.
+            </p>
+          )}
         </div>
       ) : null}
     </div>

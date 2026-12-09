@@ -1,18 +1,20 @@
 import { expect, test } from "@playwright/test";
 import { newOrganization, uniqueEmail, watchErrors } from "./helpers.ts";
 
-const PAGES: [string, RegExp][] = [
-  ["/app/overview", /Overview/],
-  ["/app/graph", /Asset Graph/],
-  ["/app/visibility", /Visibility/],
-  ["/app/adoption", /Adoption/],
-  ["/app/cost", /Cost/],
-  ["/app/roi", /ROI/],
-  ["/app/control", /Control/],
-  ["/app/optimization", /Optimization/],
-  ["/app/integrations", /Integrations/],
-  ["/app/settings/directory", /Directory/],
-  ["/app/settings/members", /Members/],
+// [path, heading, must show data]. Pages marked true fail on any empty state in the demo:
+// a visitor exploring the demo should never meet "No ... yet" on a page about spend.
+const PAGES: [string, RegExp, boolean][] = [
+  ["/app/overview", /Overview/, true],
+  ["/app/graph", /Asset Graph/, true],
+  ["/app/visibility", /Visibility/, true],
+  ["/app/adoption", /Adoption/, true],
+  ["/app/cost", /Cost/, true],
+  ["/app/roi", /ROI/, true],
+  ["/app/control", /Control/, false], // budgets are the visitor's own (none yet)
+  ["/app/optimization", /Optimization/, true],
+  ["/app/integrations", /Integrations/, true],
+  ["/app/settings/directory", /Directory/, false], // the directory is the visitor's own
+  ["/app/settings/members", /Members/, false],
 ];
 
 test("every workspace page renders the demo data, labelled, in USD", async ({ page }) => {
@@ -21,13 +23,22 @@ test("every workspace page renders the demo data, labelled, in USD", async ({ pa
   await page.goto("/app/overview");
   await page.getByRole("button", { name: "Explore the demo workspace" }).click();
   await expect(page.getByText("DEMO DATA", { exact: true })).toBeVisible();
-  for (const [path, title] of PAGES) {
+  for (const [path, title, hasData] of PAGES) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
     await expect(page.getByText("DEMO DATA", { exact: true })).toBeVisible();
+    if (hasData) {
+      await page.waitForLoadState("networkidle");
+      await expect(page.locator("main [data-empty]"), path).toHaveCount(0);
+    }
     const text = await page.locator("main").innerText();
     expect(text, path).not.toMatch(/₹|\bINR\b/);
   }
+  // The Asset Graph draws the demo flow, ending in Cairn projects; Visibility lists keys.
+  await page.goto("/app/graph");
+  await expect(page.getByText("Unattributed").first()).toBeVisible();
+  await page.goto("/app/visibility");
+  await expect(page.getByRole("cell", { name: /shared-dev/ }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 

@@ -2,8 +2,10 @@ from datetime import date, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import DB
+from app.insights.demo_assets import demo_graph, demo_inventory
 from app.insights.inventory import GraphOut, InventoryOut, asset_graph, inventory
 from app.insights.measured import measured_overview
 from app.insights.overview import OverviewOut, demo_overview, utc_now
@@ -46,16 +48,30 @@ async def overview(ctx: Reader, db: DB, start: Start, end: End) -> OverviewOut:
 
 @router.get("/inventory", response_model=InventoryOut)
 async def get_inventory(ctx: Reader, db: DB, start: Start, end: End) -> InventoryOut:
-    start, end = checked_range(start, end, utc_now().date())
+    today = utc_now().date()
+    start, end = checked_range(start, end, today)
     _whole_org_only(ctx)
+    if await _demo(db, ctx, start, today):
+        return demo_inventory(str(ctx.org_id), start, end, today)
     return await inventory(db, ctx.org_id, start, end)
 
 
 @router.get("/asset-graph", response_model=GraphOut)
 async def get_asset_graph(ctx: Reader, db: DB, start: Start, end: End) -> GraphOut:
-    start, end = checked_range(start, end, utc_now().date())
+    today = utc_now().date()
+    start, end = checked_range(start, end, today)
     _whole_org_only(ctx)
+    if await _demo(db, ctx, start, today):
+        return demo_graph(str(ctx.org_id), start, end, today)
     return await asset_graph(db, ctx.org_id, start, end)
+
+
+async def _demo(db: AsyncSession, ctx: OrgContext, start: date, today: date) -> bool:
+    """Demo workspaces get invented data (labelled DEMO), covering the last two years."""
+    org = await db.get_one(Organization, ctx.org_id)
+    if org.is_demo and start < today - timedelta(days=730):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Demo data covers the last two years.")
+    return org.is_demo
 
 
 def _whole_org_only(ctx: OrgContext) -> None:

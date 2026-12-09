@@ -296,7 +296,7 @@ export type AttributionRule = {
   created_at: string;
 };
 export type Inventory = {
-  evidence: "measured" | "none";
+  evidence: "measured" | "demo" | "none";
   currency: "USD";
   start: string;
   end: string;
@@ -333,7 +333,7 @@ export type GraphNode = {
   spend: string;
 };
 export type AssetGraph = {
-  evidence: "measured" | "none";
+  evidence: "measured" | "demo" | "none";
   currency: "USD";
   start: string;
   end: string;

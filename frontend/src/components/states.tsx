@@ -57,7 +57,10 @@ export function Empty({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2 border border-dashed border-line px-6 py-10 text-center">
+    <div
+      data-empty=""
+      className="flex flex-col items-center gap-2 border border-dashed border-line px-6 py-10 text-center"
+    >
       <p className="text-sm font-medium text-fg">{title}</p>
       {children && <div className="max-w-md text-sm text-muted">{children}</div>}
       {action && <div className="mt-2">{action}</div>}

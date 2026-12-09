@@ -7,6 +7,7 @@ import { Empty, ErrorNote, Loading, PageHeader } from "../../components/ui.tsx";
 import { api, type AssetGraph as GraphData } from "../../lib/api.ts";
 import { centsToAmount, formatAmount, toCents } from "../../lib/money.ts";
 import { COLUMNS, fold, type Edge, type Node } from "../../lib/graph.ts";
+import { EvidenceChip } from "../../components/chips.tsx";
 import { NAV } from "../../lib/nav.ts";
 import { useDateRange } from "../../lib/useDateRange.ts";
 
@@ -32,7 +33,11 @@ export function AssetGraph() {
   const data = query.data;
   return (
     <div className="flex max-w-[1200px] flex-col gap-8">
-      <PageHeader title="Asset Graph" question={QUESTION} />
+      <PageHeader
+        title="Asset Graph"
+        question={QUESTION}
+        chips={data?.evidence === "demo" ? <EvidenceChip evidence="demo" /> : undefined}
+      />
       <ErrorNote error={query.error} onRetry={() => void query.refetch()} />
       {query.isPending ? (
         <Loading />
@@ -251,8 +256,9 @@ function Graph({
         )}
       </div>
       <p className="mt-3 text-xs text-muted">
-        Measured from provider cost reports. Map projects, workspaces and keys to Cairn projects on
-        the Integrations page to shrink “Unattributed”.
+        {data.evidence === "demo"
+          ? "Demo data: invented workspaces, API keys and models with generic names, consistent with the demo Overview and Cost pages."
+          : "Measured from provider cost reports. Map projects, workspaces and keys to Cairn projects on the Integrations page to shrink “Unattributed”."}
       </p>
     </ChartFrame>
   );
