@@ -3,7 +3,7 @@
 > *Know what every AI dollar buys.* One attributed, explainable USD ledger of spend across AI providers, models, seats and teams.
 > "Cairn" is a working codename (see `docs/phase-1/01-product-strategy.md` §9).
 
-**Status:** Phases 1–7 are on `main`. Phase 7 (Cost: explorer, change explanation, forecast, anomalies, budgets, alerts, subscriptions) is built and tested and awaits approval. Phase 6's gate still needs a pilot GitHub organization with real Copilot seat activity.
+**Status:** Phases 1–8 are on `main`. Phase 8 (ROI: measured unit costs, versioned assumptions, a clearly labelled estimate) is built and tested and awaits approval. Phase 6's gate still needs a pilot GitHub organization with real Copilot seat activity.
 
 ## Build progress
 
@@ -17,9 +17,14 @@ Cairn is built in 13 phases. Each one ends with tests and an approval gate (`doc
 | 4. Design system & dashboard | Tokens, themes, components, chart kit, app shell, ⌘K, Overview on demo data, marketing homepage | ✅ Approved |
 | 5. Visibility + ingestion | Credential vault, OpenAI + Anthropic connectors, scheduled syncs, reconciliation, attribution rules, Visibility, Asset Graph, Integration Health | ✅ Approved (real accounts connected and reconciled; both had $0 spend) |
 | 6. Adoption | GitHub Copilot connector (seats + daily usage reports), active users, idle seats, adoption by department, feature, editor and model adoption, identity links | 🟡 On `main`, awaiting pilot org |
-| 7. Cost | Cost explorer and breakdowns, token split, change explanation, month-end forecast with backtest, anomalies, budgets, alerts (in-app + email), CSV export, manual and CSV subscriptions | 🟡 On `main`, awaiting approval |
-| 8–10 | ROI, Control, Optimization | Not started |
+| 7. Cost | Cost explorer and breakdowns, token split, change explanation, month-end forecast with backtest, anomalies, budgets, alerts (in-app + email), CSV export, manual and CSV subscriptions | ✅ Approved |
+| 8. ROI | Measured unit costs (per 1M tokens, per seat, per active user), versioned and audited assumptions, estimated value and break-even minutes, always labelled EST | 🟡 On `main`, awaiting approval |
+| 9–10 | Control, Optimization | Not started |
 | 11–13 | More integrations, testing and security hardening, production | Not started |
+
+**Phase 8 gate:** measured and estimated figures are separated everywhere: separate endpoints and
+evidence labels, every estimate input names its source, and tests check that unit metrics carry no
+estimate. Guide: `docs/roi.md`. Decisions: `docs/adr/0008-roi-measured-vs-estimated.md`.
 
 **Phase 7 gate:** the change explanation's effects sum exactly to the change (Hypothesis property test, 3,000 cases),
 and the forecast backtest is reported in `docs/phase-7/forecast-backtest.md`: month-end error 1.1–1.3% on the demo data,
@@ -138,6 +143,13 @@ idle seats (30+ days) with their evidence, and adoption by department, feature, 
 seat and GitHub reports no seat price, so it is not counted as spend. See `docs/integrations.md`.
 
 Amounts are USD only: rows reported in another currency are left out and counted, never converted.
+
+## ROI
+
+**ROI** (`/app/roi`) shows measured unit costs (cost per 1M tokens, cost per seat and per active user)
+and, in a separate panel marked EST, the estimated value of time saved from assumptions you enter
+(minutes saved per active day and loaded hourly cost), with break-even minutes. Cairn never supplies
+default assumptions; each change is a new, audited version. See `docs/roi.md`.
 
 ## Cost, budgets and alerts
 

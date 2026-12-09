@@ -571,3 +571,67 @@ export async function download(path: string, filename: string): Promise<void> {
   a.click();
   URL.revokeObjectURL(url);
 }
+
+// ---- ROI (phase 8). Measured unit costs and the estimate come from separate endpoints.
+export type TokenRate = {
+  key: string | null;
+  label: string;
+  token_cost: string;
+  tokens: number;
+  per_million: string | null;
+};
+export type SeatToolMetrics = {
+  name: string;
+  subscriptions: string[];
+  seats: number;
+  active_users: number;
+  active_user_days: number;
+  cost: string | null;
+  per_seat: string | null;
+  per_active_user: string | null;
+};
+export type RoiDimension = "model" | "provider" | "project" | "team" | "department" | "token_type";
+export type UnitMetrics = {
+  evidence: "measured" | "demo";
+  currency: "USD";
+  start: string;
+  end: string;
+  group_by: RoiDimension;
+  all_usage: TokenRate;
+  tokens: TokenRate[];
+  tools: SeatToolMetrics[];
+  method: string;
+};
+export type RoiAssumptions = {
+  version: number | null;
+  example: boolean;
+  minutes_saved_per_active_day: string;
+  loaded_hourly_cost_usd: string;
+  note: string | null;
+  created_at: string | null;
+  created_by: string | null;
+};
+export type RoiAssumptionsHistory = { current: RoiAssumptions | null; history: RoiAssumptions[] };
+export type RoiInput = { name: string; value: string; source: "measured" | "assumed" | "entered" };
+export type ToolEstimate = {
+  name: string;
+  inputs: RoiInput[];
+  hours_saved: string;
+  value: string;
+  cost: string | null;
+  net: string | null;
+  break_even_minutes: string | null;
+};
+export type RoiEstimate = {
+  evidence: "estimated";
+  data: "measured" | "demo";
+  currency: "USD";
+  start: string;
+  end: string;
+  assumptions: RoiAssumptions | null;
+  formula: string;
+  tools: ToolEstimate[];
+  total_value: string | null;
+  total_cost: string | null;
+  scope: string;
+};

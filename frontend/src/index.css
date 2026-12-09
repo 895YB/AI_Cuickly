@@ -173,6 +173,14 @@
       transparent 8px 16px
     );
   }
+  /* Estimated (evidence grammar): a 45-degree hatch, never a solid fill. */
+  .est-hatch {
+    background-image: repeating-linear-gradient(
+      45deg,
+      color-mix(in srgb, var(--c-muted) 22%, transparent) 0 1px,
+      transparent 1px 7px
+    );
+  }
   .skeleton {
     background: linear-gradient(90deg, var(--c-raised) 0%, var(--c-line) 50%, var(--c-raised) 100%);
     background-size: 200% 100%;

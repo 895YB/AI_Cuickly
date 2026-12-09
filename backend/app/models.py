@@ -14,6 +14,7 @@ from app.integrations.models import (
     UsageFact,
 )
 from app.marketing.models import DemoRequest
+from app.roi.models import RoiAssumptions
 from app.spend.models import (
     AlertEvent,
     AnomalyReview,
@@ -42,6 +43,7 @@ __all__ = [
     "Person",
     "Project",
     "RawRecord",
+    "RoiAssumptions",
     "Seat",
     "SpendSettings",
     "Subscription",

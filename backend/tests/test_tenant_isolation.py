@@ -51,6 +51,9 @@ TENANT_GET_ENDPOINTS = [
     "/api/v1/spend/settings",
     "/api/v1/budgets",
     "/api/v1/alerts",
+    "/api/v1/roi/unit-metrics",
+    "/api/v1/roi/assumptions",
+    "/api/v1/roi/estimate",
     "/api/v1/subscriptions",
 ]
 

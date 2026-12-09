@@ -61,7 +61,6 @@ export const NAV: NavItem[] = [
     label: "ROI",
     icon: Gauge,
     question: "What does each AI dollar return?",
-    phase: 8,
     section: "workspaces",
   },
   {

@@ -53,7 +53,8 @@ ROLE_DESCRIPTIONS: dict[Role, str] = {
     Role.OWNER: "Full control, including managing owners.",
     Role.ADMIN: "Full control except granting or removing the owner role.",
     Role.FINANCE: "Read access to the organization, members, directory, audit log and "
-    "integration health (never credentials); manages budgets, subscriptions and alerts.",
+    "integration health (never credentials); manages budgets, subscriptions, alerts and "
+    "ROI assumptions.",
     Role.TEAM_LEAD: "Read access to the organization, members and directory.",
     Role.VIEWER: "Read access to the organization and directory.",
 }
