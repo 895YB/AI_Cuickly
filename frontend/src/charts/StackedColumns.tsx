@@ -8,6 +8,7 @@ export type Series = { key: string; label: string; color: string };
 export type StackPoint = { date: string; values: Record<string, string> };
 
 const AXIS_W = 56;
+const countFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const X_BAND = 24;
 const GAP = 2; // surface gap between stacked segments and between adjacent columns
 const MAX_BAR = 24;
@@ -26,11 +27,14 @@ export function StackedColumns({
   series,
   height = 240,
   label,
+  unit = "usd",
 }: {
   data: StackPoint[];
   series: Series[];
   height?: number;
   label: string;
+  /** "count" plots whole numbers (for example active users); values are integer strings. */
+  unit?: "usd" | "count";
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
@@ -38,8 +42,15 @@ export function StackedColumns({
   const plotH = height - X_BAND;
   const totals = data.map((d) => sumCents(series.map((s) => d.values[s.key] ?? "0")));
   const maxTotal = Math.max(0, ...totals.map((t) => Number(t) / 100));
-  const scale = niceScale(maxTotal);
-  const tick = usdTickFormatter(scale.max);
+  const isCount = unit === "count";
+  const rawScale = niceScale(isCount ? Math.max(4, maxTotal) : maxTotal);
+  const scale = isCount
+    ? { ...rawScale, ticks: rawScale.ticks.filter((t) => Number.isInteger(t)) }
+    : rawScale;
+  const tick = isCount ? (v: number) => countFormat.format(v) : usdTickFormatter(scale.max);
+  const fmt = (v: string) => (isCount ? countFormat.format(Number(v)) : formatAmount(v));
+  const fmtTotal = (cents: bigint) =>
+    isCount ? countFormat.format(Number(cents) / 100) : formatAmount(centsToAmount(cents));
   const y = (v: number) => plotH - (v / scale.max) * plotH;
   const band = data.length ? plotW / data.length : plotW;
   const barW = Math.max(2, Math.min(MAX_BAR, band - GAP));
@@ -177,18 +188,16 @@ export function StackedColumns({
           title={formatLongDate(activePoint.date)}
           rows={series.map((s) => ({
             label: s.label,
-            value: formatAmount(activePoint.values[s.key] ?? "0"),
+            value: fmt(activePoint.values[s.key] ?? "0"),
             color: s.color,
           }))}
-          footer={{ label: "Total", value: formatAmount(centsToAmount(activeTotal)) }}
+          footer={series.length > 1 ? { label: "Total", value: fmtTotal(activeTotal) } : undefined}
         />
       )}
       <p className="sr-only" aria-live="polite">
         {activePoint && active !== null
-          ? `${formatLongDate(activePoint.date)}: total ${formatAmount(centsToAmount(activeTotal))}. ` +
-            series
-              .map((s) => `${s.label} ${formatAmount(activePoint.values[s.key] ?? "0")}`)
-              .join(", ")
+          ? `${formatLongDate(activePoint.date)}: total ${fmtTotal(activeTotal)}. ` +
+            series.map((s) => `${s.label} ${fmt(activePoint.values[s.key] ?? "0")}`).join(", ")
           : ""}
       </p>
     </div>

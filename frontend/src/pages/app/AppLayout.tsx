@@ -254,7 +254,7 @@ export function AppLayout() {
           <select
             id="org-switcher"
             aria-label="Switch organization"
-            className="h-8 max-w-48 truncate rounded-[2px] border border-transparent bg-transparent px-2 text-[0.8125rem] font-medium text-fg hover:border-line"
+            className="h-8 max-w-24 truncate rounded-[2px] sm:max-w-48 border border-transparent bg-transparent px-2 text-[0.8125rem] font-medium text-fg hover:border-line"
             value={org.org_id}
             onChange={(e) => session.selectOrg(e.target.value)}
           >
@@ -264,7 +264,7 @@ export function AppLayout() {
               </option>
             ))}
           </select>
-          <span className="h-5 w-px bg-line" aria-hidden="true" />
+          <span className="hidden h-5 w-px bg-line sm:block" aria-hidden="true" />
           <DateRangePicker />
           <button
             type="button"
@@ -395,11 +395,13 @@ function FreshnessPill({ isDemo, onOpen }: { isDemo: boolean; onOpen: () => void
     <Button size="sm" variant="ghost" onClick={onOpen} title="Data freshness. Opens Integrations.">
       {isDemo ? (
         <>
-          <FlaskConical aria-hidden="true" className="size-3.5 text-warning" /> Demo data
+          <FlaskConical aria-hidden="true" className="size-3.5 text-warning" />
+          <span className="sr-only sm:not-sr-only">Demo data</span>
         </>
       ) : !worst ? (
         <>
-          <CircleDot aria-hidden="true" className="size-3.5 text-muted" /> No integrations yet
+          <CircleDot aria-hidden="true" className="size-3.5 text-muted" />
+          <span className="sr-only sm:not-sr-only">No integrations yet</span>
         </>
       ) : worst === "healthy" && synced ? (
         <StatusChip status="healthy" label={`Synced ${timeAgo(synced)}`} />

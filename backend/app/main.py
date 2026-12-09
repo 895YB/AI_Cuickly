@@ -8,6 +8,7 @@ import structlog
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.adoption.router import router as adoption_router
 from app.api import health
 from app.audit.router import router as audit_router
 from app.auth.router import router as auth_router
@@ -103,6 +104,7 @@ def create_app() -> FastAPI:
     app.include_router(directory_router)
     app.include_router(insights_router)
     app.include_router(integrations_router)
+    app.include_router(adoption_router)
     app.include_router(marketing_router)
     app.include_router(audit_router)
     return app

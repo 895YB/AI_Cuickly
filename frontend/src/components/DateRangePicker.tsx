@@ -6,6 +6,15 @@ import { Popover } from "./Popover.tsx";
 import { Button } from "./ui.tsx";
 
 /** Presets as rows, a bold check on the selection, the custom range behind a hairline. */
+const SHORT: Record<string, string> = {
+  "7d": "7d",
+  "30d": "30d",
+  "90d": "90d",
+  mtd: "MTD",
+  last_month: "Last mo.",
+  custom: "Custom",
+};
+
 export function DateRangePicker() {
   const { range, setRange } = useDateRange();
   return (
@@ -13,9 +22,13 @@ export function DateRangePicker() {
       label={`Date range: ${range.label}. Change date range`}
       trigger={
         <>
-          <CalendarDays aria-hidden="true" className="size-4 text-muted" />
-          <span className="num text-[0.8125rem]">
-            {range.preset === "custom" ? range.label : range.label}
+          <CalendarDays aria-hidden="true" className="hidden size-4 text-muted sm:block" />
+          <span className="num sr-only text-[0.8125rem] whitespace-nowrap sm:not-sr-only">
+            {range.label}
+          </span>
+          {/* Narrow screens: a short form; the full label above stays for screen readers. */}
+          <span aria-hidden="true" className="num text-[0.8125rem] whitespace-nowrap sm:hidden">
+            {SHORT[range.preset]}
           </span>
           <ChevronDown aria-hidden="true" className="size-3.5 text-muted" />
         </>

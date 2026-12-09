@@ -1,4 +1,6 @@
-# Connecting OpenAI and Anthropic
+# Connecting providers
+
+OpenAI and Anthropic are read for spend; GitHub Copilot is read for seats and adoption.
 
 Cairn reads usage and cost through each provider's **admin API**. It never sends prompts and never changes anything in the
 provider account. Admin keys can do more than Cairn uses, so create a dedicated key for Cairn and revoke it if you disconnect.
@@ -24,6 +26,58 @@ but API-key mappings on the Attribution list cannot move OpenAI spend (map the p
 Cairn reads: cost (by workspace, API key, model, cost type and token type), usage (by workspace, API key and model),
 workspaces and API key names. Anthropic's cost data starts on **January 1, 2026** and reaches back at most 364 days. Daily data
 ends at the last UTC midnight, so today's spend appears tomorrow.
+
+## GitHub Copilot
+
+Cairn reads Copilot **seat assignments** and GitHub's **daily per-user usage report** for one GitHub organization on
+Copilot Business or Enterprise. It never reads code, prompts or suggestions and never changes seats.
+
+1. In the organization's settings, under Copilot → Policies, enable **Copilot usage metrics**. Without it GitHub
+   publishes no daily reports, and Cairn's sync fails with a message that says so (instead of showing zero use).
+2. An **organization owner** creates a classic personal access token with the **`read:org`** scope (GitHub → Settings →
+   Developer settings → Personal access tokens). `manage_billing:copilot` also works. A classic token is the documented path; a
+   fine-grained token can work if it can read Copilot seats and has *View Organization Copilot Metrics*, and the
+   connect check names whatever is missing. Create it only
+   for Cairn, with an expiry you track, and revoke it when you disconnect.
+3. On **Integrations**, choose *GitHub Copilot*, enter the organization login (the `your-org` in `github.com/your-org`)
+   and the token. Cairn checks both with GitHub before saving.
+
+What Cairn calls (API version `2026-03-10`):
+
+| Call | Used for |
+|---|---|
+| `GET /orgs/{org}/copilot/billing` | Validating access |
+| `GET /orgs/{org}/copilot/billing/seats` | Seats: assignee, plan, assigned date, last activity and editor, pending cancellation |
+| `GET /orgs/{org}/copilot/metrics/reports/users-1-day?day=` | One report per day; its files are downloaded from GitHub's signed links |
+
+The report links are signed storage URLs. Cairn downloads them **without** the GitHub token (the token is only ever sent
+to the GitHub API host) and only over HTTPS.
+
+Limits that come from GitHub, not Cairn:
+
+- Daily reports exist from **October 10, 2025** and go back about one year; older history cannot be imported.
+- A day's report appears the next day, so *today* never has data.
+- Copilot is billed per seat, and the API does not report seat prices. Cairn therefore shows Copilot under **Adoption**,
+  not as spend; it does not invent a price.
+
+### How Adoption counts
+
+- **Active user (day):** started an interaction, received generated code, or used chat, agent mode or the CLI that day.
+  A user who appears in the report with only telemetry is not active.
+- **Seat used (range):** active in the range, or GitHub's own "last activity" falls in the range.
+- **Idle seat:** no use for **30+ days as of today**, or never used and assigned more than 30 days ago. Newer unused
+  seats are counted separately as *new, not used yet*.
+- **Department:** a GitHub login belongs to a person only when the person's **external ID equals the login**
+  (case-insensitive) or an admin links them on the Adoption page. Cairn never guesses from names or emails; unmatched
+  seats are shown as *Not in the directory*.
+- Viewers see totals and departments only; the per-person idle-seat list and login matching need a role that can see
+  members.
+
+### Checking adoption (the Phase 6 gate)
+
+Pick a range of complete days and compare with GitHub (organization → Insights → Copilot usage, or the same reports):
+the number of seats on the Integrations page should equal the seat count in GitHub's billing page, and the idle-seat
+list should match seats whose *Last activity* in GitHub's seat list is older than 30 days.
 
 ## Checking the numbers (the Phase 5 gate)
 Each sync compares the provider's own total for the sync window with the sum of Cairn's daily facts. The Integrations page shows

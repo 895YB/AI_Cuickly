@@ -47,7 +47,6 @@ export const NAV: NavItem[] = [
     label: "Adoption",
     icon: TrendingUp,
     question: "Who uses AI, how much, and which seats sit idle?",
-    phase: 6,
     section: "workspaces",
   },
   {

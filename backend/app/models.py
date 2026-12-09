@@ -1,5 +1,6 @@
 """Imports every model so Alembic and the test suite see the full metadata."""
 
+from app.adoption.models import IdentityLink, Seat, UserActivityDaily
 from app.audit.models import AuditLog
 from app.auth.models import User, UserSession
 from app.directory.models import Department, Person, Project, Team
@@ -21,6 +22,7 @@ __all__ = [
     "DemoRequest",
     "Department",
     "ExternalEntity",
+    "IdentityLink",
     "Integration",
     "Invitation",
     "Membership",
@@ -29,9 +31,11 @@ __all__ = [
     "Person",
     "Project",
     "RawRecord",
+    "Seat",
     "SyncRun",
     "Team",
     "UsageFact",
     "User",
+    "UserActivityDaily",
     "UserSession",
 ]

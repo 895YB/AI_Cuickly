@@ -29,6 +29,21 @@ class DiscoveredEntity:
 
 
 @dataclass(frozen=True)
+class SeatRow:
+    """A paid seat as the provider lists it (GitHub Copilot)."""
+
+    external_user_id: str
+    user_login: str
+    plan_type: str | None = None
+    assigned_at: datetime | None = None
+    last_activity_at: datetime | None = None
+    last_activity_editor: str | None = None
+    last_authenticated_at: datetime | None = None
+    pending_cancellation_date: date | None = None
+    assigning_team: str | None = None
+
+
+@dataclass(frozen=True)
 class RawRow:
     """One provider row, stored as returned. `key` identifies it within its day and kind."""
 
@@ -110,16 +125,21 @@ class Connector(Protocol):
     includes_today: bool
 
     async def validate(self) -> None:
-        """Raise a ConnectorError unless the credential can read usage and cost."""
+        """Raise a ConnectorError unless the credential can read what the connector needs."""
 
     async def discover(self) -> list[DiscoveredEntity]: ...
+
+    async def seats(self) -> list[SeatRow] | None:
+        """Paid seats, for seat-based tools; None for pay-per-use APIs."""
+        ...
 
     def fetch(self, start: date, end: date) -> AsyncIterator[RawRow]:
         """Cost and usage rows for each UTC day from start to end, inclusive."""
         ...
 
-    async def provider_total(self, start: date, end: date) -> Decimal:
-        """The provider's own ungrouped cost total for the window, in USD."""
+    async def provider_total(self, start: date, end: date) -> Decimal | None:
+        """The provider's own ungrouped cost total for the window, in USD; None when the
+        provider reports no money (seat activity), so there is nothing to reconcile."""
         ...
 
     async def aclose(self) -> None: ...

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { KeyRound, Plus, RefreshCw } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import { Chip, StatusChip } from "../../components/chips.tsx";
 import { Banner } from "../../components/states.tsx";
 import {
@@ -43,6 +44,7 @@ function refreshAll(qc: QueryClient) {
     "overview",
     "inventory",
     "asset-graph",
+    "adoption",
   ])
     void qc.invalidateQueries({ queryKey: [key] });
 }
@@ -80,7 +82,7 @@ export function Integrations() {
       {isDemo && (
         <Banner kind="demo">
           The demo workspace shows invented data and cannot connect real providers. Switch to your
-          own organization to connect OpenAI or Anthropic.
+          own organization to connect OpenAI, Anthropic or GitHub Copilot.
         </Banner>
       )}
       <ErrorNote error={integrations.error} onRetry={() => void integrations.refetch()} />
@@ -97,7 +99,8 @@ export function Integrations() {
         !list.length &&
         !canWrite && (
           <Empty title="No providers connected yet">
-            Ask an owner or admin of this organization to connect OpenAI or Anthropic.
+            Ask an owner or admin of this organization to connect OpenAI, Anthropic or GitHub
+            Copilot.
           </Empty>
         )
       )}
@@ -109,16 +112,34 @@ export function Integrations() {
   );
 }
 
-const KEY_HELP: Record<Provider, { label: string; where: string; prefix: string }> = {
+const KEY_HELP: Record<
+  Provider,
+  { label: string; short: string; where: string; prefixes: string[]; wrong: string; name: string }
+> = {
   openai: {
     label: "OpenAI Admin key",
-    where: "platform.openai.com → Settings → Organization → Admin keys",
-    prefix: "sk-admin-",
+    short: "Admin key",
+    where: "Create one at platform.openai.com → Settings → Organization → Admin keys.",
+    prefixes: ["sk-admin-"],
+    wrong: "Admin keys start with sk-admin-. A regular API key cannot read usage.",
+    name: "OpenAI",
   },
   anthropic: {
     label: "Anthropic Admin API key",
-    where: "the Claude Console → Settings → Admin keys",
-    prefix: "sk-ant-admin",
+    short: "Admin key",
+    where: "Create one at the Claude Console → Settings → Admin keys.",
+    prefixes: ["sk-ant-admin"],
+    wrong: "Admin keys start with sk-ant-admin. A regular API key cannot read usage.",
+    name: "Anthropic",
+  },
+  github_copilot: {
+    label: "GitHub personal access token",
+    short: "Token",
+    where:
+      "An organization owner creates a classic token with the read:org scope (GitHub → Settings → Developer settings → Personal access tokens).",
+    prefixes: ["ghp_", "github_pat_"],
+    wrong: "GitHub tokens start with ghp_ or github_pat_.",
+    name: "GitHub Copilot",
   },
 };
 
@@ -127,17 +148,20 @@ function ConnectForm({ onDone, onCancel }: { onDone: () => void; onCancel?: () =
   const [provider, setProvider] = useState<Provider>("openai");
   const [name, setName] = useState("");
   const [key, setKey] = useState("");
+  const [account, setAccount] = useState("");
   const [days, setDays] = useState(90);
   const help = KEY_HELP[provider];
+  const isCopilot = provider === "github_copilot";
   const connect = useMutation({
     mutationFn: () =>
       api<Integration>("/api/v1/integrations", {
         method: "POST",
         body: {
           provider,
-          name: name.trim() || (provider === "openai" ? "OpenAI" : "Anthropic"),
+          name: name.trim() || help.name,
           api_key: key.trim(),
           backfill_days: days,
+          ...(isCopilot ? { account: account.trim() } : {}),
         },
       }),
     onSuccess: () => {
@@ -151,7 +175,8 @@ function ConnectForm({ onDone, onCancel }: { onDone: () => void; onCancel?: () =
     event.preventDefault();
     connect.mutate();
   };
-  const wrongPrefix = key.trim().length > 6 && !key.trim().startsWith(help.prefix);
+  const wrongPrefix =
+    key.trim().length > 6 && !help.prefixes.some((prefix) => key.trim().startsWith(prefix));
   return (
     <form
       onSubmit={submit}
@@ -161,9 +186,9 @@ function ConnectForm({ onDone, onCancel }: { onDone: () => void; onCancel?: () =
       <div>
         <h2 className="text-sm font-medium">Connect a provider</h2>
         <p className="mt-1 text-sm text-muted">
-          Cairn reads usage, cost, projects or workspaces, and API key names. It never sends prompts
-          and never changes anything in your provider account. Admin keys can do more than Cairn
-          uses, so create one only for Cairn and revoke it if you disconnect.
+          {isCopilot
+            ? "Cairn reads Copilot seat assignments and the daily per-user usage report. It never reads code or prompts and never changes seats. Create the token only for Cairn and revoke it if you disconnect."
+            : "Cairn reads usage, cost, projects or workspaces, and API key names. It never sends prompts and never changes anything in your provider account. Admin keys can do more than Cairn uses, so create one only for Cairn and revoke it if you disconnect."}
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -174,10 +199,23 @@ function ConnectForm({ onDone, onCancel }: { onDone: () => void; onCancel?: () =
         >
           <option value="openai">OpenAI</option>
           <option value="anthropic">Anthropic</option>
+          <option value="github_copilot">GitHub Copilot</option>
         </Select>
+        {isCopilot && (
+          <TextInput
+            label="GitHub organization"
+            required
+            maxLength={39}
+            spellCheck={false}
+            placeholder="your-org"
+            value={account}
+            onChange={(e) => setAccount(e.target.value)}
+            hint="The login in github.com/your-org, for an organization on Copilot Business or Enterprise."
+          />
+        )}
         <TextInput
           label="Name"
-          placeholder={provider === "openai" ? "OpenAI" : "Anthropic"}
+          placeholder={help.name}
           maxLength={120}
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -194,8 +232,8 @@ function ConnectForm({ onDone, onCancel }: { onDone: () => void; onCancel?: () =
           onChange={(e) => setKey(e.target.value)}
           hint={
             wrongPrefix
-              ? `Admin keys start with ${help.prefix}. A regular API key cannot read usage.`
-              : `Create one at ${help.where}. It is encrypted at rest and never shown again.`
+              ? help.wrong
+              : `${help.where} It is encrypted at rest and never shown again.`
           }
         />
         <Select
@@ -209,6 +247,13 @@ function ConnectForm({ onDone, onCancel }: { onDone: () => void; onCancel?: () =
           <option value="365">Last 365 days</option>
         </Select>
       </div>
+      {isCopilot && (
+        <p className="text-xs text-muted">
+          GitHub keeps daily Copilot usage reports from October 10, 2025, for about a year. The
+          organization's "Copilot usage metrics" policy must be enabled, and each day's report
+          appears the next day.
+        </p>
+      )}
       {provider === "anthropic" && (
         <p className="text-xs text-muted">
           Anthropic's cost API reports from January 1, 2026 and at most 364 days back, so older
@@ -217,9 +262,15 @@ function ConnectForm({ onDone, onCancel }: { onDone: () => void; onCancel?: () =
       )}
       <ErrorNote error={connect.error} />
       <div className="flex gap-2">
-        <Button type="submit" variant="primary" disabled={connect.isPending || !key.trim()}>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={connect.isPending || !key.trim() || (isCopilot && !account.trim())}
+        >
           <KeyRound aria-hidden="true" className="size-4" />
-          {connect.isPending ? "Checking the key…" : "Check key and connect"}
+          {connect.isPending
+            ? `Checking the ${help.short.toLowerCase()}…`
+            : `Check ${help.short.toLowerCase()} and connect`}
         </Button>
         {onCancel && (
           <Button variant="ghost" onClick={onCancel}>
@@ -274,6 +325,8 @@ function IntegrationPanel({
   });
   const r = i.reconciliation;
   const label = `${i.provider_name} · ${i.name}`;
+  const help = KEY_HELP[i.provider];
+  const seatBased = i.seats !== null;
 
   return (
     <Section
@@ -295,7 +348,7 @@ function IntegrationPanel({
               <RefreshCw aria-hidden="true" className="size-3.5" /> Sync now
             </Button>
             <Button size="sm" onClick={() => setRotating((v) => !v)}>
-              Replace key
+              Replace {help.short.toLowerCase()}
             </Button>
             <Button
               size="sm"
@@ -311,7 +364,7 @@ function IntegrationPanel({
               onClick={() => {
                 if (
                   window.confirm(
-                    `Disconnect ${label}? Its synced data is deleted from Cairn. Revoke the Admin key at the provider as well.`,
+                    `Disconnect ${label}? Its synced data is deleted from Cairn. Revoke the ${help.short.toLowerCase()} at the provider as well.`,
                   )
                 )
                   remove.mutate();
@@ -342,7 +395,12 @@ function IntegrationPanel({
         </Banner>
       )}
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
-        <Fact label="Admin key">
+        {i.account && (
+          <Fact label="GitHub organization">
+            <span className="font-mono">{i.account}</span>
+          </Fact>
+        )}
+        <Fact label={help.short}>
           <span className="font-mono">…{i.credential_hint}</span>
         </Fact>
         <Fact label="Last successful sync">
@@ -356,9 +414,18 @@ function IntegrationPanel({
             </span>
           )}
         </Fact>
-        <Fact label="Spend, last 30 days">
-          <span className="num">{formatAmount(i.spend_30d)}</span>
-        </Fact>
+        {seatBased ? (
+          <Fact label="Assigned seats">
+            <span className="num">{i.seats}</span>{" "}
+            <Link to="/app/adoption" className="text-xs text-accent-text hover:underline">
+              See adoption
+            </Link>
+          </Fact>
+        ) : (
+          <Fact label="Spend, last 30 days">
+            <span className="num">{formatAmount(i.spend_30d)}</span>
+          </Fact>
+        )}
       </dl>
       {r && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-y border-line py-2.5 text-sm">
@@ -425,7 +492,7 @@ function RotateKey({ integration, onDone }: { integration: Integration; onDone: 
           spellCheck={false}
           value={key}
           onChange={(e) => setKey(e.target.value)}
-          hint="The new key is checked with the provider before it replaces the old one."
+          hint={`The new ${KEY_HELP[integration.provider].short.toLowerCase()} is checked with the provider before it replaces the old one.`}
         />
         <Button type="submit" variant="primary" disabled={rotate.isPending || !key.trim()}>
           {rotate.isPending ? "Checking…" : "Replace key"}

@@ -112,7 +112,7 @@ export function Visibility() {
           <p className="text-xs text-muted">
             Spend is measured from provider cost reports for {data.start} to {data.end} (UTC). Token
             counts come from usage reports and are not available for every charge, for example web
-            search. Seats and AI tools outside OpenAI and Anthropic arrive with later connectors.
+            search. GitHub Copilot seats and usage are on the Adoption page.
           </p>
         </div>
       ) : null}

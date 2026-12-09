@@ -440,3 +440,161 @@ class FakeAnthropic:
                 "data_refreshed_at": refreshed,
             },
         )
+
+
+# ---------------------------------------------------------------- GitHub Copilot
+
+GITHUB_TOKEN = "ghp_testtoken000000000000000000000abcd"  # noqa: S105 - fake
+GITHUB_NO_METRICS_TOKEN = "ghp_nometrics00000000000000000000000000"  # noqa: S105 - fake
+
+
+@dataclass
+class FakeGitHub:
+    """Copilot seats and users-1-day reports for the organization "acme".
+
+    Seats: alice (active daily), bob (last active 45 days ago), carol (never used, assigned
+    60 days ago), dave (assigned 5 days ago, never used), plus `extra_seats` filler users.
+    Report files live on a separate storage host and must be fetched without credentials.
+    """
+
+    extra_seats: int = 0
+    no_reports: bool = False
+    link_scheme: str = "https"
+    calls: list[str] = field(default_factory=list)
+    storage_auth_headers: list[str] = field(default_factory=list)
+
+    def transport(self) -> httpx.MockTransport:
+        return httpx.MockTransport(self.handle)
+
+    def _seats(self) -> list[dict[str, Any]]:
+        now = datetime.now(UTC)
+
+        def seat(uid: int, login: str, assigned_days: int, last_days: int | None) -> dict[str, Any]:
+            return {
+                "created_at": (now - timedelta(days=assigned_days)).isoformat(),
+                "updated_at": now.isoformat(),
+                "pending_cancellation_date": None,
+                "last_activity_at": (now - timedelta(days=last_days)).isoformat()
+                if last_days is not None
+                else None,
+                "last_activity_editor": "vscode/1.106.0/copilot/1.388.0" if last_days else None,
+                "last_authenticated_at": now.isoformat(),
+                "plan_type": "business",
+                "assignee": {"login": login, "id": uid, "type": "User"},
+                "assigning_team": {"name": "Engineering", "slug": "engineering"}
+                if uid == 1
+                else None,
+            }
+
+        seats = [
+            seat(1, "alice", 200, 1),
+            seat(2, "bob", 200, 45),
+            seat(3, "carol", 60, None),
+            seat(4, "dave", 5, None),
+        ]
+        seats += [seat(100 + i, f"user{i}", 100, 2) for i in range(self.extra_seats)]
+        return seats
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        self.calls.append(f"{request.url.host}{request.url.path}?{request.url.query.decode()}")
+        if request.url.host == "storage.example":
+            if "authorization" in request.headers:
+                self.storage_auth_headers.append(request.headers["authorization"])
+            day = request.url.path.rsplit("/", 1)[-1].removesuffix(".ndjson")
+            return httpx.Response(200, text=self._report(day))
+        auth = request.headers.get("authorization", "")
+        if auth not in (f"Bearer {GITHUB_TOKEN}", f"Bearer {GITHUB_NO_METRICS_TOKEN}"):
+            return httpx.Response(401, json={"message": "Bad credentials"})
+        assert request.headers.get("x-github-api-version") == "2026-03-10"
+        path = request.url.path
+        if not path.startswith("/orgs/acme/"):
+            return httpx.Response(404, json={"message": "Not Found"})
+        if path == "/orgs/acme/copilot/billing":
+            return httpx.Response(
+                200, json={"seat_breakdown": {"total": 4}, "plan_type": "business"}
+            )
+        if path == "/orgs/acme/copilot/billing/seats":
+            page = int(request.url.params.get("page", "1"))
+            per_page = int(request.url.params.get("per_page", "50"))
+            seats = self._seats()
+            chunk = seats[(page - 1) * per_page : page * per_page]
+            return httpx.Response(200, json={"total_seats": len(seats), "seats": chunk})
+        if path == "/orgs/acme/copilot/metrics/reports/users-1-day":
+            if auth == f"Bearer {GITHUB_NO_METRICS_TOKEN}":
+                return httpx.Response(
+                    403, json={"message": "Resource not accessible by personal access token"}
+                )
+            day = request.url.params["day"]
+            if self.no_reports:
+                return httpx.Response(204)
+            return httpx.Response(
+                200,
+                json={
+                    "download_links": [
+                        f"{self.link_scheme}://storage.example/reports/{day}.ndjson"
+                    ],
+                    "report_day": day,
+                },
+            )
+        return httpx.Response(404, json={"message": "Not Found"})
+
+    @staticmethod
+    def _report(day: str) -> str:
+        alice = {
+            "day": day,
+            "user_id": 1,
+            "user_login": "alice",
+            "user_initiated_interaction_count": 6,
+            "code_generation_activity_count": 20,
+            "code_acceptance_activity_count": 8,
+            "loc_suggested_to_add_sum": 120,
+            "loc_added_sum": 40,
+            "used_chat": True,
+            "used_agent": True,
+            "used_cli": False,
+            "ai_credits_used": 1.25,
+            "totals_by_feature": [
+                {
+                    "feature": "code_completion",
+                    "user_initiated_interaction_count": 0,
+                    "code_generation_activity_count": 15,
+                },
+                {
+                    "feature": "chat_panel_agent_mode",
+                    "user_initiated_interaction_count": 6,
+                    "code_generation_activity_count": 5,
+                },
+            ],
+            "totals_by_ide": [
+                {
+                    "ide": "vscode",
+                    "user_initiated_interaction_count": 6,
+                    "code_generation_activity_count": 20,
+                }
+            ],
+            "totals_by_model_feature": [
+                {
+                    "model": "gpt-5.4",
+                    "feature": "chat_panel_agent_mode",
+                    "user_initiated_interaction_count": 6,
+                    "code_generation_activity_count": 5,
+                },
+            ],
+            "totals_by_language_feature": [],
+            "totals_by_client": [],
+        }
+        # Telemetry only: present in the report, but not an active day.
+        carol = {
+            "day": day,
+            "user_id": 3,
+            "user_login": "carol",
+            "user_initiated_interaction_count": 0,
+            "code_generation_activity_count": 0,
+            "used_chat": False,
+            "used_agent": False,
+            "used_cli": False,
+            "totals_by_feature": [],
+            "totals_by_ide": [],
+            "totals_by_model_feature": [],
+        }
+        return json.dumps(alice) + "\n" + json.dumps(carol) + "\n"

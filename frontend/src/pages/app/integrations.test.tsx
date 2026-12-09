@@ -25,6 +25,8 @@ const INTEGRATION: Integration = {
   last_error: null,
   provider_refreshed_at: null,
   created_at: "2026-12-01T00:00:00Z",
+  account: null,
+  seats: null,
   reconciliation: {
     window_start: "2026-12-06",
     window_end: "2026-12-08",
@@ -57,7 +59,7 @@ describe("Integrations", () => {
     const keyField = await screen.findByLabelText("OpenAI Admin key");
     expect(keyField).toHaveAttribute("type", "password");
     await userEvent.type(keyField, KEY);
-    await userEvent.click(screen.getByRole("button", { name: /Check key and connect/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Check admin key and connect/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("rejected the key");
     expect(keyField).toHaveValue("");
     const post = calls.find((c) => c.method === "POST");

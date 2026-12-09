@@ -73,6 +73,8 @@ function NoData({ data }: { data: OverviewData }) {
   const openDemo = useOpenDemo();
   if (data.integrations.length) {
     const failing = data.integrations.some((i) => i.status === "failing");
+    const syncing = data.integrations.some((i) => i.status === "syncing");
+    if (!failing && !syncing) return <NoSpend data={data} />;
     return (
       <Empty
         title={failing ? "The first sync did not finish" : "The first sync is running"}
@@ -114,6 +116,35 @@ function NoData({ data }: { data: OverviewData }) {
       </Empty>
       <ErrorNote error={openDemo.error} />
     </>
+  );
+}
+
+/** Synced, but nothing billed in the range: say so plainly, never "still syncing". */
+function NoSpend({ data }: { data: OverviewData }) {
+  const copilot = data.integrations.some((i) => i.provider.startsWith("GitHub Copilot"));
+  const onlyCopilot = data.integrations.every((i) => i.provider.startsWith("GitHub Copilot"));
+  const link =
+    "inline-flex h-9 items-center px-3 text-sm text-accent-text underline-offset-4 hover:underline";
+  return (
+    <Empty
+      title={onlyCopilot ? "No usage-based spend to show" : "No spend recorded in this range"}
+      action={
+        <div className="flex flex-wrap justify-center gap-2">
+          {copilot && (
+            <Link to="/app/adoption" className={link}>
+              See Copilot adoption
+            </Link>
+          )}
+          <Link to="/app/integrations" className={link}>
+            View integrations
+          </Link>
+        </div>
+      }
+    >
+      {onlyCopilot
+        ? "GitHub Copilot is billed per seat, and GitHub does not report seat prices to Cairn. Seats and usage are on the Adoption page."
+        : `Your connected providers report no AI spend from ${formatRange(data.start, data.end)}. Try a longer range, or check that the keys belong to the accounts that carry the usage.`}
+    </Empty>
   );
 }
 

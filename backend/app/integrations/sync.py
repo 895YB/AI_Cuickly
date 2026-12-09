@@ -20,10 +20,11 @@ import structlog
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.adoption.models import Seat, UserActivityDaily
 from app.core.config import get_settings
 from app.core.db import set_context
-from app.integrations.connectors import NORMALIZERS, get_connector
-from app.integrations.connectors.base import ConnectorError, DiscoveredEntity, RawRow
+from app.integrations.connectors import ACTIVITY_NORMALIZERS, NORMALIZERS, get_connector
+from app.integrations.connectors.base import ConnectorError, DiscoveredEntity, RawRow, SeatRow
 from app.integrations.models import (
     AttributionRule,
     ExternalEntity,
@@ -77,9 +78,10 @@ async def run_sync(
     secret = ""
     try:
         secret = await decrypt_credential(db, org_id, integration.id, integration.credential)
-        connector = get_connector(integration.provider, secret)
+        connector = get_connector(integration.provider, secret, integration.account)
         try:
             discovered = await connector.discover()
+            seats = await connector.seats()
             rows = [row async for row in connector.fetch(start, end)]
             provider_total = await connector.provider_total(start, end)
             refreshed = getattr(connector, "data_refreshed_at", None)
@@ -97,8 +99,15 @@ async def run_sync(
 
     await upsert_entities(db, integration, discovered, now)
     await replace_raw(db, integration, rows, start, end)
-    fact_rows, held_out = await rebuild_facts(db, integration, start, end)
-    cairn_total = await cost_total(db, integration.id, start, end)
+    if seats is not None:
+        await upsert_seats(db, integration, seats, now)
+    if integration.provider in ACTIVITY_NORMALIZERS:
+        fact_rows, held_out = await rebuild_activity(db, integration, start, end), 0
+    else:
+        fact_rows, held_out = await rebuild_facts(db, integration, start, end)
+    cairn_total = (
+        await cost_total(db, integration.id, start, end) if provider_total is not None else None
+    )
 
     run.status = "succeeded"
     run.finished_at = utc_now()
@@ -178,6 +187,82 @@ async def upsert_entities(
         entity.discovered = True
         entity.last_seen_at = now
     await db.flush()
+
+
+async def upsert_seats(
+    db: AsyncSession, integration: Integration, seats: Sequence[SeatRow], now: datetime
+) -> None:
+    """Seats the provider lists become active; seats it no longer lists become 'removed'
+    (kept, so past activity and idle-seat history stay explainable)."""
+    existing = {
+        s.external_user_id: s
+        for s in (
+            await db.execute(select(Seat).where(Seat.integration_id == integration.id))
+        ).scalars()
+    }
+    listed: set[str] = set()
+    for item in seats:
+        listed.add(item.external_user_id)
+        seat = existing.get(item.external_user_id)
+        if seat is None:
+            seat = Seat(
+                org_id=integration.org_id,
+                integration_id=integration.id,
+                provider=integration.provider,
+                external_user_id=item.external_user_id,
+            )
+            db.add(seat)
+        seat.user_login = item.user_login[:100]
+        seat.plan_type = item.plan_type
+        seat.assigned_at = item.assigned_at
+        seat.last_activity_at = item.last_activity_at
+        seat.last_activity_editor = (item.last_activity_editor or "")[:200] or None
+        seat.last_authenticated_at = item.last_authenticated_at
+        seat.pending_cancellation_date = item.pending_cancellation_date
+        seat.assigning_team = (item.assigning_team or "")[:200] or None
+        seat.status = "active"
+        seat.last_seen_at = now
+    for external_id, seat in existing.items():
+        if external_id not in listed:
+            seat.status = "removed"
+    await db.flush()
+
+
+async def rebuild_activity(
+    db: AsyncSession, integration: Integration, start: date, end: date
+) -> int:
+    """Replace per-user daily activity for [start, end] with rows rebuilt from raw records."""
+    await db.execute(
+        delete(UserActivityDaily).where(
+            UserActivityDaily.integration_id == integration.id,
+            UserActivityDaily.day >= start,
+            UserActivityDaily.day <= end,
+        )
+    )
+    raw = (
+        await db.execute(
+            select(RawRecord.day, RawRecord.payload).where(
+                RawRecord.integration_id == integration.id,
+                RawRecord.kind == "user_day",
+                RawRecord.day >= start,
+                RawRecord.day <= end,
+            )
+        )
+    ).all()
+    normalize = ACTIVITY_NORMALIZERS[integration.provider]
+    rows: dict[tuple[date, str], dict[str, Any]] = {}
+    for day, payload in raw:
+        values = normalize(payload)
+        rows[(day, values["external_user_id"])] = {
+            "org_id": integration.org_id,
+            "integration_id": integration.id,
+            "provider": integration.provider,
+            "day": day,
+            **values,
+        }
+    if rows:
+        await db.execute(insert(UserActivityDaily), list(rows.values()))
+    return len(rows)
 
 
 async def replace_raw(

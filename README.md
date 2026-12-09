@@ -3,7 +3,7 @@
 > *Know what every AI dollar buys.* One attributed, explainable USD ledger of spend across AI providers, models, seats and teams.
 > "Cairn" is a working codename (see `docs/phase-1/01-product-strategy.md` §9).
 
-**Status:** Phases 1–5 are on `main`. Phase 5 (OpenAI and Anthropic connectors, measured spend, Visibility, Asset Graph) is built and tested against provider-shaped fakes; its gate needs a check against real accounts before sign-off.
+**Status:** Phases 1–6 are on `main`. Phase 6 (Adoption and the GitHub Copilot connector) is built and tested against a GitHub-shaped fake; its gate needs a pilot GitHub organization with real Copilot seat activity.
 
 ## Build progress
 
@@ -15,9 +15,14 @@ Cairn is built in 13 phases. Each one ends with tests and an approval gate (`doc
 | 2. Setup | Monorepo, Docker Compose, Alembic, CI, health checks | ✅ Approved |
 | 3. Auth & orgs | Sign-in, organizations, roles, directory, row-level security, audit log | ✅ Approved |
 | 4. Design system & dashboard | Tokens, themes, components, chart kit, app shell, ⌘K, Overview on demo data, marketing homepage | ✅ Approved |
-| 5. Visibility + ingestion | Credential vault, OpenAI + Anthropic connectors, scheduled syncs, reconciliation, attribution rules, Visibility, Asset Graph, Integration Health | 🟡 On `main`, awaiting real-account check |
-| 6–10 | Adoption, Cost, ROI, Control, Optimization | Not started |
+| 5. Visibility + ingestion | Credential vault, OpenAI + Anthropic connectors, scheduled syncs, reconciliation, attribution rules, Visibility, Asset Graph, Integration Health | ✅ Approved (real accounts connected and reconciled; both had $0 spend) |
+| 6. Adoption | GitHub Copilot connector (seats + daily usage reports), active users, idle seats, adoption by department, feature, editor and model adoption, identity links | 🟡 On `main`, awaiting pilot org |
+| 7–10 | Cost, ROI, Control, Optimization | Not started |
 | 11–13 | More integrations, testing and security hardening, production | Not started |
+
+**Phase 6 gate:** a pilot GitHub organization shows real seat activity: seats match GitHub's billing page and idle seats
+match GitHub's last-activity dates (`docs/integrations.md` → *Checking adoption*). Decisions:
+`docs/adr/0006-adoption-and-copilot.md`.
 
 **Phase 5 gate:** real data must reconcile with provider-reported totals within ±0.5%. Every sync measures this and the
 Integrations page shows it; in tests (provider-shaped fakes) the difference is 0.000%. Confirming it on real OpenAI and
@@ -116,12 +121,15 @@ figures come from a deterministic generator (`backend/app/insights/demo_data.py`
 
 ## Integrations
 
-Owners and admins connect **OpenAI** and **Anthropic** on the Integrations page with an Admin key (finance can view;
-other roles cannot). The key is validated with the provider, encrypted with a per-organization data key, and never shown
+Owners and admins connect **OpenAI** and **Anthropic** with an Admin key, and **GitHub Copilot** with a GitHub
+organization and a `read:org` token from an organization owner, on the Integrations page (finance can view; other
+roles cannot). The key is validated with the provider, encrypted with a per-organization data key, and never shown
 again. The worker syncs each integration about hourly (`cairn.sync_due` every 15 minutes picks the due ones) and
 re-reads the last 3 days; **Sync now** queues one immediately. Each sync records whether Cairn's total matches the
 provider's within ±0.5%. Map provider projects, workspaces and keys to Cairn projects under *Attribution*.
-The Overview, Visibility and Asset Graph then show measured spend. See `docs/integrations.md`.
+The Overview, Visibility and Asset Graph then show measured spend; **Adoption** shows Copilot seats, daily active users,
+idle seats (30+ days) with their evidence, and adoption by department, feature, editor and model. Copilot is billed per
+seat and GitHub reports no seat price, so it is not counted as spend. See `docs/integrations.md`.
 
 Amounts are USD only: rows reported in another currency are left out and counted, never converted.
 

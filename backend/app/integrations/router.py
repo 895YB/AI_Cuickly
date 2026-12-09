@@ -12,16 +12,17 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
+from app.adoption.models import Seat
 from app.audit import service as audit
 from app.auth.deps import DB
 from app.core.ratelimit import enforce_rate_limit
 from app.directory.models import Project
 from app.integrations import tasks
-from app.integrations.connectors import PROVIDER_NAMES, get_connector
+from app.integrations.connectors import PROVIDER_NAMES, SEAT_PROVIDERS, get_connector
 from app.integrations.connectors.base import ConnectorError
 from app.integrations.models import (
     AttributionRule,
@@ -57,10 +58,22 @@ def _now() -> datetime:
 
 
 class IntegrationCreate(BaseModel):
-    provider: Literal["openai", "anthropic"]
+    provider: Literal["openai", "anthropic", "github_copilot"]
     name: str = Field(min_length=1, max_length=120)
     api_key: str = Field(min_length=8, max_length=500)
     backfill_days: int = Field(default=90, ge=1, le=365)
+    # GitHub organization login (GitHub Copilot only).
+    account: str | None = Field(
+        default=None, max_length=39, pattern=r"^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$"
+    )
+
+    @model_validator(mode="after")
+    def _account_for_copilot(self) -> IntegrationCreate:
+        if self.provider == "github_copilot" and not self.account:
+            raise ValueError("Enter the GitHub organization for GitHub Copilot.")
+        if self.provider != "github_copilot":
+            self.account = None
+        return self
 
 
 class IntegrationUpdate(BaseModel):
@@ -113,6 +126,8 @@ class IntegrationOut(BaseModel):
     last_error: str | None
     provider_refreshed_at: datetime | None
     created_at: datetime
+    account: str | None
+    seats: int | None  # active seats, for seat-based tools
     reconciliation: Reconciliation | None
     spend_30d: str
     held_out_rows: int
@@ -210,8 +225,8 @@ async def _get(db: DB, ctx: OrgContext, integration_id: uuid.UUID) -> Integratio
     return integration
 
 
-async def _validate_key(provider: str, secret: str) -> None:
-    connector = get_connector(provider, secret)
+async def _validate_key(provider: str, secret: str, account: str | None) -> None:
+    connector = get_connector(provider, secret, account)
     try:
         await connector.validate()
     except ConnectorError as exc:
@@ -242,6 +257,15 @@ async def _out(db: DB, integrations: list[Integration]) -> list[IntegrationOut]:
                 )
             )
         ).scalar_one()
+        seats = None
+        if integration.provider in SEAT_PROVIDERS:
+            seats = (
+                await db.execute(
+                    select(func.count()).where(
+                        Seat.integration_id == integration.id, Seat.status == "active"
+                    )
+                )
+            ).scalar_one()
         out.append(
             IntegrationOut(
                 id=integration.id,
@@ -258,6 +282,8 @@ async def _out(db: DB, integrations: list[Integration]) -> list[IntegrationOut]:
                 last_error=integration.last_error,
                 provider_refreshed_at=integration.provider_refreshed_at,
                 created_at=integration.created_at,
+                account=integration.account,
+                seats=seats,
                 reconciliation=reconciliation(last_ok),
                 spend_30d=_usd(spend),
                 held_out_rows=last_ok.held_out_rows if last_ok else 0,
@@ -270,6 +296,7 @@ def _snapshot(integration: Integration) -> dict[str, object]:
     return {
         "provider": integration.provider,
         "name": integration.name,
+        "account": integration.account,
         "status": integration.status,
         "credential_hint": integration.credential_hint,
     }
@@ -302,11 +329,12 @@ async def create_integration(
         )
     await enforce_rate_limit(request, f"integration-validate:{ctx.org_id}", 20, 3600)
     secret = body.api_key.strip()
-    await _validate_key(body.provider, secret)
+    await _validate_key(body.provider, secret, body.account)
     integration = Integration(
         org_id=ctx.org_id,
         provider=body.provider,
         name=body.name.strip(),
+        account=body.account,
         credential=b"",
         credential_hint=last_four(secret),
         created_by=ctx.user.id,
@@ -374,7 +402,7 @@ async def rotate_credential(
     integration = await _get(db, ctx, integration_id)
     await enforce_rate_limit(request, f"integration-validate:{ctx.org_id}", 20, 3600)
     secret = body.api_key.strip()
-    await _validate_key(integration.provider, secret)
+    await _validate_key(integration.provider, secret, integration.account)
     before = _snapshot(integration)
     try:
         integration.credential = await encrypt_credential(db, ctx.org_id, integration.id, secret)

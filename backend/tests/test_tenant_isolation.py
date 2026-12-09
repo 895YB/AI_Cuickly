@@ -40,6 +40,7 @@ TENANT_GET_ENDPOINTS = [
     "/api/v1/integrations",
     "/api/v1/external-entities",
     "/api/v1/attribution-rules",
+    "/api/v1/adoption",
 ]
 
 

@@ -61,6 +61,7 @@ class Settings(BaseSettings):
     credentials_master_key: SecretStr | None = None
     openai_base_url: str = "https://api.openai.com/v1"
     anthropic_base_url: str = "https://api.anthropic.com"
+    github_api_url: str = "https://api.github.com"
     sync_interval_minutes: int = 60
     initial_backfill_days: int = 90
     # Days re-fetched before the last synced day, because providers revise recent figures.

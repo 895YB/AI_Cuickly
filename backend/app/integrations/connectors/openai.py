@@ -268,6 +268,9 @@ class OpenAIConnector:
                             },
                         )
 
+    async def seats(self) -> None:
+        return None  # billed per use, not per seat
+
     async def provider_total(self, start: date, end: date) -> Decimal:
         total = Decimal(0)
         now = datetime.now(UTC)

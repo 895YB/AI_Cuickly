@@ -3,11 +3,6 @@ import { PageHeader } from "../../components/ui.tsx";
 import { NAV } from "../../lib/nav.ts";
 
 const PLANS: Record<string, string[]> = {
-  "/app/adoption": [
-    "Active users and seat utilization by department",
-    "Idle seats, with the evidence behind each one",
-    "Which models teams actually use",
-  ],
   "/app/cost": [
     "A cost explorer by provider, model, department, team and project",
     "Why spend changed: volume, mix, price and new models",

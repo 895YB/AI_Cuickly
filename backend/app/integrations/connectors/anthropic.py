@@ -215,6 +215,9 @@ class AnthropicConnector:
             except anthropic.AnthropicError as exc:
                 raise self._translate(exc) from exc
 
+    async def seats(self) -> None:
+        return None  # billed per use, not per seat
+
     async def provider_total(self, start: date, end: date) -> Decimal:
         total = Decimal(0)
         for first, last in chunks(start, end):

@@ -195,7 +195,7 @@ export type Overview = {
 };
 
 export type Health = "syncing" | "healthy" | "stale" | "failing" | "paused";
-export type Provider = "openai" | "anthropic";
+export type Provider = "openai" | "anthropic" | "github_copilot";
 
 export type Reconciliation = {
   window_start: string;
@@ -220,6 +220,8 @@ export type Integration = {
   last_error: string | null;
   provider_refreshed_at: string | null;
   created_at: string;
+  account: string | null; // GitHub organization (GitHub Copilot)
+  seats: number | null; // active seats, for seat-based tools
   reconciliation: Reconciliation | null;
   spend_30d: string;
   held_out_rows: number;
@@ -314,4 +316,52 @@ export type AssetGraph = {
   total: string;
   nodes: GraphNode[];
   edges: { source: string; target: string; spend: string }[];
+};
+
+export type UsageRow = { name: string; users: number; activity: number };
+export type IdleSeat = {
+  seat_id: string;
+  tool: string;
+  login: string;
+  person: string | null;
+  department: string | null;
+  plan_type: string | null;
+  assigned_at: string | null;
+  last_used_on: string | null;
+  last_activity_editor: string | null;
+  days_idle: number | null;
+  pending_cancellation_date: string | null;
+};
+export type SeatLogin = {
+  external_user_id: string;
+  login: string;
+  person_id: string | null;
+  person: string | null;
+  link_id: string | null;
+  last_used_on: string | null;
+};
+export type Adoption = {
+  evidence: "measured" | "demo" | "none";
+  start: string;
+  end: string;
+  previous_start: string;
+  previous_end: string;
+  idle_days: number;
+  seats: {
+    total: number;
+    used_in_range: number;
+    idle: number;
+    new_unused: number;
+    pending_cancellation: number;
+  } | null;
+  active_users: { current: number; previous: number } | null;
+  daily: { date: string; active_users: number }[];
+  by_department: { department: string; seats: number; used: number; idle: number }[];
+  features: UsageRow[];
+  editors: UsageRow[];
+  models: UsageRow[];
+  api_models: { provider: string; model: string; requests: number; spend: string }[];
+  idle_seats: IdleSeat[] | null;
+  logins: SeatLogin[] | null;
+  tools: { tool: string; name: string; health: Health; last_synced_at: string | null }[];
 };

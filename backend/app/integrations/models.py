@@ -29,7 +29,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, TimestampMixin
 
-PROVIDERS = ("openai", "anthropic")
+PROVIDERS = ("openai", "anthropic", "github_copilot")
 
 
 class OrgDataKey(TimestampMixin, Base):
@@ -48,7 +48,9 @@ class Integration(TimestampMixin, Base):
     __table_args__ = (
         UniqueConstraint("org_id", "id", name="uq_integrations_org_id_id"),
         ForeignKeyConstraint(["org_id"], ["organizations.id"], ondelete="CASCADE"),
-        CheckConstraint("provider IN ('openai','anthropic')", name="provider_valid"),
+        CheckConstraint(
+            "provider IN ('openai','anthropic','github_copilot')", name="provider_valid"
+        ),
         CheckConstraint("status IN ('active','paused')", name="status_valid"),
         Index("uq_integrations_org_name", "org_id", text("lower(name)"), unique=True),
     )
@@ -57,6 +59,8 @@ class Integration(TimestampMixin, Base):
     org_id: Mapped[uuid.UUID] = mapped_column(index=True)
     provider: Mapped[str] = mapped_column(String(20))
     name: Mapped[str] = mapped_column(String(120))
+    # The provider-side account the credential is used for (the GitHub organization login).
+    account: Mapped[str | None] = mapped_column(String(100))
     status: Mapped[str] = mapped_column(String(20), default="active", server_default="active")
     credential: Mapped[bytes] = mapped_column(LargeBinary)
     credential_hint: Mapped[str] = mapped_column(String(8), default="", server_default="")
