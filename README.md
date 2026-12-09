@@ -5,6 +5,25 @@
 
 **Status:** Phase 4 (design system, app shell, Overview on demo data, marketing homepage) complete, awaiting approval.
 
+## Build progress
+
+Cairn is built in 13 phases. Each one ends with tests and an approval gate (`docs/phase-1/08-roadmap.md`).
+
+| Phase | Scope | State |
+|---|---|---|
+| 1. Planning | Strategy, requirements, architecture, data model, API, design, roadmap (`docs/phase-1/`) | ✅ Approved |
+| 2. Setup | Monorepo, Docker Compose, Alembic, CI, health checks | ✅ Approved |
+| 3. Auth & orgs | Sign-in, organizations, roles, directory, row-level security, audit log | ✅ Approved |
+| 4. Design system & dashboard | Tokens, themes, components, chart kit, app shell, ⌘K, Overview on demo data, marketing homepage | 🟡 Done, awaiting approval |
+| 5. Visibility + ingestion | Connector framework, OpenAI + Anthropic connectors tested on real accounts | Not started |
+| 6–10 | Adoption, Cost, ROI, Control, Optimization | Not started |
+| 11–13 | More integrations, testing and security hardening, production | Not started |
+
+**Phase 4 gate results:** component gallery at `/design`; homepage Lighthouse mobile 98 / 100 / 100 / 100
+(performance / accessibility / best practices / SEO), desktop 100 across the board. Two budgets are missed and
+recorded in `docs/adr/0004-design-system.md`: mobile LCP 2.2 s (target 2.0 s) and homepage JS 105.8 KB gzip (target 90 KB).
+No integration is live yet; every figure in the app today comes from the clearly labelled demo workspace.
+
 ## Repository layout
 
 ```
