@@ -102,7 +102,7 @@ describe("Directory", () => {
       "GET /api/v1/teams": { status: 200, body: [] },
       "POST /api/v1/people/import": { status: 200, body: preview },
     });
-    renderWithProviders(<App />, { route: "/app/directory" });
+    renderWithProviders(<App />, { route: "/app/settings/directory" });
     const file = new File(["email\na@x.com\nb@x.com\n"], "org.csv", { type: "text/csv" });
     await userEvent.upload(await screen.findByLabelText("CSV file"), file);
     await userEvent.click(screen.getByRole("button", { name: "Preview" }));
@@ -118,7 +118,7 @@ describe("Directory", () => {
       "GET /api/v1/people": { status: 200, body: [] },
       "GET /api/v1/teams": { status: 200, body: [] },
     });
-    renderWithProviders(<App />, { route: "/app/directory" });
+    renderWithProviders(<App />, { route: "/app/settings/directory" });
     expect(await screen.findByText("No people yet.")).toBeInTheDocument();
     expect(screen.queryByLabelText("CSV file")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Audit log" })).not.toBeInTheDocument();

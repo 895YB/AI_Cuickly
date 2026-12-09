@@ -1,129 +1,204 @@
-/** Minimal building blocks for Phase 3 screens. The full design system replaces these in Phase 4. */
+/** Cairn primitives. Every color comes from a semantic token, so components work on dark and paper. */
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
   ReactNode,
   SelectHTMLAttributes,
 } from "react";
-import { ApiError } from "../lib/api.ts";
+import { forwardRef, useId } from "react";
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "danger";
+type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Size = "sm" | "md";
+
+const VARIANTS: Record<Variant, string> = {
+  primary: "bg-accent text-on-accent hover:brightness-95 font-medium",
+  secondary: "border border-line text-fg hover:bg-hover",
+  ghost: "text-muted hover:text-fg hover:bg-hover",
+  danger: "border border-critical/60 text-critical hover:bg-critical/10",
+};
+const SIZES: Record<Size, string> = { sm: "h-8 px-2.5 text-[0.8125rem]", md: "h-9 px-3 text-sm" };
+
+export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: Variant;
+  size?: Size;
 };
 
-export function Button({ variant = "secondary", className = "", ...props }: ButtonProps) {
-  const styles = {
-    primary: "bg-lime-400 text-graphite-950 hover:brightness-95",
-    secondary: "border border-graphite-700 text-ink-100 hover:bg-navy-800",
-    danger: "border border-status-critical/60 text-status-critical hover:bg-status-critical/10",
-  }[variant];
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { variant = "secondary", size = "md", className = "", type = "button", ...props },
+  ref,
+) {
   return (
     <button
-      type="button"
-      className={`inline-flex h-9 items-center gap-2 rounded-[2px] px-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${styles} ${className}`}
+      ref={ref}
+      type={type}
+      className={`inline-flex items-center justify-center gap-2 rounded-[2px] whitespace-nowrap transition-colors duration-[120ms] disabled:cursor-not-allowed disabled:opacity-50 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
       {...props}
     />
   );
+});
+
+/** Icon-only button. A label is required: it is the accessible name and the tooltip. */
+export function IconButton({
+  label,
+  children,
+  className = "",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={`inline-flex size-8 items-center justify-center rounded-[2px] text-muted transition-colors duration-[120ms] hover:bg-hover hover:text-fg ${className}`}
+      {...props}
+    >
+      {children}
+    </button>
+  );
 }
 
-const fieldClass =
-  "h-9 w-full rounded-[2px] border border-graphite-700 bg-navy-900 px-3 text-sm text-ink-100 placeholder:text-slate-400 focus:border-lime-400";
+export const fieldClass =
+  "h-9 w-full rounded-[2px] border border-line bg-surface px-3 text-sm text-fg placeholder:text-muted hover:border-muted focus:border-accent-text aria-[invalid=true]:border-critical";
+
+type FieldExtras = { label: string; hint?: string; error?: string | null };
 
 export function TextInput({
   label,
   hint,
+  error,
+  id,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+}: InputHTMLAttributes<HTMLInputElement> & FieldExtras) {
+  const auto = useId();
+  const inputId = id ?? auto;
+  const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined;
   return (
-    <label className="flex flex-col gap-1 text-sm">
-      <span className="text-slate-400">{label}</span>
-      <input className={fieldClass} {...props} />
-      {hint && <span className="text-xs text-slate-400">{hint}</span>}
-    </label>
+    <div className="flex flex-col gap-1 text-sm">
+      <label htmlFor={inputId} className="text-muted">
+        {label}
+      </label>
+      <input
+        id={inputId}
+        className={fieldClass}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={describedBy}
+        {...props}
+      />
+      {error ? (
+        <span id={`${inputId}-error`} className="text-xs text-critical">
+          {error}
+        </span>
+      ) : (
+        hint && (
+          <span id={`${inputId}-hint`} className="text-xs text-muted">
+            {hint}
+          </span>
+        )
+      )}
+    </div>
   );
 }
 
 export function Select({
   label,
+  error,
   children,
+  id,
   ...props
-}: SelectHTMLAttributes<HTMLSelectElement> & { label: string; children: ReactNode }) {
+}: SelectHTMLAttributes<HTMLSelectElement> & FieldExtras & { children: ReactNode }) {
+  const auto = useId();
+  const selectId = id ?? auto;
   return (
-    <label className="flex flex-col gap-1 text-sm">
-      <span className="text-slate-400">{label}</span>
-      <select className={fieldClass} {...props}>
+    <div className="flex flex-col gap-1 text-sm">
+      <label htmlFor={selectId} className="text-muted">
+        {label}
+      </label>
+      <select
+        id={selectId}
+        className={fieldClass}
+        aria-invalid={error ? true : undefined}
+        {...props}
+      >
         {children}
       </select>
-    </label>
-  );
-}
-
-export function PageHeader({
-  title,
-  question,
-  actions,
-}: {
-  title: string;
-  question: string;
-  actions?: ReactNode;
-}) {
-  return (
-    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-graphite-700 pb-5">
-      <div>
-        <h1 className="font-display text-3xl">{title}</h1>
-        <p className="mt-1 text-sm text-slate-400">{question}</p>
-      </div>
-      {actions}
-    </header>
-  );
-}
-
-export function ErrorNote({ error }: { error: unknown }) {
-  if (!error) return null;
-  const message =
-    error instanceof ApiError
-      ? error.message
-      : error instanceof TypeError // fetch() rejects with TypeError when the network fails
-        ? "Could not reach the server. Check your connection and try again."
-        : error instanceof Error
-          ? error.message
-          : "Something went wrong.";
-  return (
-    <p
-      role="alert"
-      className="border-l-2 border-status-critical bg-status-critical/10 px-3 py-2 text-sm text-ink-100"
-    >
-      {message}
-    </p>
-  );
-}
-
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  return (
-    <div className="border border-dashed border-graphite-700 px-6 py-10 text-center">
-      <p className="text-sm text-ink-100">{title}</p>
-      {children && <div className="mt-2 text-sm text-slate-400">{children}</div>}
+      {error && <span className="text-xs text-critical">{error}</span>}
     </div>
   );
 }
 
-export function Loading({ label = "Loading…" }: { label?: string }) {
+/** Every page header: title, the business question it answers, and its actions. */
+export function PageHeader({
+  title,
+  question,
+  actions,
+  chips,
+}: {
+  title: string;
+  question: string;
+  actions?: ReactNode;
+  chips?: ReactNode;
+}) {
   return (
-    <p className="text-sm text-slate-400" role="status">
-      {label}
-    </p>
+    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
+      <div className="min-w-0">
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-semibold tracking-[-0.01em]">{title}</h1>
+          {chips}
+        </div>
+        <p className="mt-1 text-sm text-muted">{question}</p>
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </header>
   );
 }
 
-export function Table({ head, children }: { head: string[]; children: ReactNode }) {
+/** A hairline-divided section with an optional heading row. Preferred over cards. */
+export function Section({
+  title,
+  aside,
+  children,
+  className = "",
+}: {
+  title?: ReactNode;
+  aside?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={`flex min-w-0 flex-col gap-3 ${className}`}>
+      {(title || aside) && (
+        <div className="flex items-center justify-between gap-3">
+          {title && <h2 className="text-sm font-medium">{title}</h2>}
+          {aside}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+
+export function Table({
+  head,
+  children,
+  caption,
+}: {
+  head: string[];
+  children: ReactNode;
+  caption?: string;
+}) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
-        <thead className="text-xs tracking-[0.08em] text-slate-400 uppercase">
+        {caption && <caption className="sr-only">{caption}</caption>}
+        <thead className="text-xs tracking-[0.08em] text-muted uppercase">
           <tr>
-            {head.map((h) => (
-              <th key={h} className="border-b border-graphite-700 py-2 pr-4 font-normal">
-                {h}
+            {head.map((h, i) => (
+              <th
+                key={`${h}-${i}`}
+                scope="col"
+                className="border-b border-line py-2 pr-4 font-normal"
+              >
+                {h || <span className="sr-only">Actions</span>}
               </th>
             ))}
           </tr>
@@ -134,4 +209,6 @@ export function Table({ head, children }: { head: string[]; children: ReactNode 
   );
 }
 
-export const cell = "border-b border-graphite-700/60 py-2.5 pr-4 align-middle";
+export const cell = "border-b border-line/60 py-2.5 pr-4 align-middle";
+
+export { Empty, ErrorNote, Loading } from "./states.tsx";

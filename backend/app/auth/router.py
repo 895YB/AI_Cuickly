@@ -58,6 +58,7 @@ class MembershipOut(BaseModel):
     org_name: str
     org_slug: str
     role: str
+    is_demo: bool
 
 
 class MeOut(BaseModel):
@@ -207,7 +208,9 @@ async def me(auth: CurrentAuth, db: DB) -> MeOut:
         email=auth.user.email,
         name=auth.user.name,
         memberships=[
-            MembershipOut(org_id=str(o.id), org_name=o.name, org_slug=o.slug, role=m.role)
+            MembershipOut(
+                org_id=str(o.id), org_name=o.name, org_slug=o.slug, role=m.role, is_demo=o.is_demo
+            )
             for m, o in rows
         ],
     )

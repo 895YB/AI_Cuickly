@@ -23,7 +23,7 @@ export function Login() {
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-8 px-6">
       <div>
-        <p className="text-xs tracking-[0.08em] text-slate-400 uppercase">Cairn</p>
+        <p className="text-xs tracking-[0.08em] text-muted uppercase">Cairn</p>
         <h1 className="mt-2 font-display text-4xl">Sign in</h1>
       </div>
       {config.isPending && <Loading />}
@@ -67,7 +67,7 @@ function DevLogin({ returnTo }: { returnTo: string }) {
   };
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
-      <p className="border-l-2 border-status-warning bg-status-warning/10 px-3 py-2 text-xs text-ink-100">
+      <p className="border-l-2 border-warning bg-warning/10 px-3 py-2 text-xs text-fg">
         Local development sign-in. No password: anyone who can reach this server can sign in as any
         email. The server refuses this mode in staging and production.
       </p>

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { App } from "../App.tsx";
 import { renderWithProviders } from "../test/render.tsx";
-import { ME_OWNER, mockApi } from "../test/mockApi.ts";
+import { ME_OWNER, NO_DATA, mockApi } from "../test/mockApi.ts";
 
 beforeEach(() => localStorage.clear());
 
@@ -28,13 +28,13 @@ describe("sign-in and guards", () => {
         signedIn = true;
         return { status: 204 };
       },
-      "GET /api/v1/members": { status: 200, body: [] },
-      "GET /api/v1/invitations": { status: 200, body: [] },
+      "GET /api/v1/overview": { status: 200, body: NO_DATA },
     });
     renderWithProviders(<App />, { route: "/login?return_to=/app" });
     await userEvent.type(await screen.findByLabelText("Work email"), "owner@example.com");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(await screen.findByRole("heading", { name: "Members" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    expect(await screen.findByText("No spend data yet")).toBeInTheDocument();
     const login = calls.find((c) => c.path === "/api/v1/auth/dev-login");
     expect(login?.body).toEqual({ email: "owner@example.com", name: null });
     expect(login?.headers["X-Org-Id"]).toBeUndefined();

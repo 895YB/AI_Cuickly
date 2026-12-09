@@ -1,0 +1,100 @@
+import {
+  Boxes,
+  Cable,
+  Coins,
+  Gauge,
+  LayoutDashboard,
+  type LucideIcon,
+  Network,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
+
+/** The ten rail items (no nested menus). `phase` marks workspaces not built yet. */
+export type NavItem = {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  question: string;
+  phase?: number;
+  section?: "workspaces";
+};
+
+export const NAV: NavItem[] = [
+  {
+    to: "/app/overview",
+    label: "Overview",
+    icon: LayoutDashboard,
+    question: "Where is AI money going, and is anything off?",
+  },
+  {
+    to: "/app/graph",
+    label: "Asset Graph",
+    icon: Network,
+    question: "How do providers, models, apps, teams and people connect?",
+    phase: 5,
+  },
+  {
+    to: "/app/visibility",
+    label: "Visibility",
+    icon: Boxes,
+    question: "Which AI tools, models and keys are in use?",
+    phase: 5,
+    section: "workspaces",
+  },
+  {
+    to: "/app/adoption",
+    label: "Adoption",
+    icon: TrendingUp,
+    question: "Who uses AI, how much, and which seats sit idle?",
+    phase: 6,
+    section: "workspaces",
+  },
+  {
+    to: "/app/cost",
+    label: "Cost",
+    icon: Coins,
+    question: "What did AI cost, why did it change, and where is it heading?",
+    phase: 7,
+    section: "workspaces",
+  },
+  {
+    to: "/app/roi",
+    label: "ROI",
+    icon: Gauge,
+    question: "What does each AI dollar return?",
+    phase: 8,
+    section: "workspaces",
+  },
+  {
+    to: "/app/control",
+    label: "Control",
+    icon: ShieldCheck,
+    question: "Which budgets, limits and approvals keep AI spend in check?",
+    phase: 9,
+    section: "workspaces",
+  },
+  {
+    to: "/app/optimization",
+    label: "Optimization",
+    icon: Sparkles,
+    question: "Where can we spend less for the same result?",
+    phase: 10,
+    section: "workspaces",
+  },
+  {
+    to: "/app/integrations",
+    label: "Integrations",
+    icon: Cable,
+    question: "Which providers are connected, and is their data fresh?",
+    phase: 5,
+  },
+  {
+    to: "/app/settings",
+    label: "Settings",
+    icon: Settings,
+    question: "Organization, members, directory and audit log.",
+  },
+];

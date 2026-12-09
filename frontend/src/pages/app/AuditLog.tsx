@@ -44,9 +44,7 @@ export function AuditLog() {
         <Table head={["When (UTC)", "Who", "Action", "Subject"]}>
           {entries.map((e) => (
             <tr key={e.id}>
-              <td
-                className={`${cell} font-mono text-xs whitespace-nowrap text-slate-400 tabular-nums`}
-              >
+              <td className={`${cell} font-mono text-xs whitespace-nowrap text-muted tabular-nums`}>
                 {e.created_at.slice(0, 19).replace("T", " ")}
               </td>
               <td className={cell}>{e.actor_email ?? "—"}</td>

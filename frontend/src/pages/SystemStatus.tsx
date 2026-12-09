@@ -24,17 +24,15 @@ export function SystemStatus() {
   return (
     <main className="mx-auto max-w-3xl px-6 py-16">
       <h1 className="font-display text-4xl">System status</h1>
-      <p className="mt-2 text-slate-400">
-        Is the API up, migrated and connected to its dependencies?
-      </p>
+      <p className="mt-2 text-muted">Is the API up, migrated and connected to its dependencies?</p>
 
-      <section aria-labelledby="overall" className="mt-10 border-t border-graphite-700 pt-6">
-        <h2 id="overall" className="text-sm text-slate-400">
+      <section aria-labelledby="overall" className="mt-10 border-t border-line pt-6">
+        <h2 id="overall" className="text-sm text-muted">
           API readiness
         </h2>
         {readiness.isPending && <p className="mt-2">Checking…</p>}
         {readiness.isError && (
-          <p role="alert" className="mt-2 text-status-critical">
+          <p role="alert" className="mt-2 text-critical">
             ✕ API unreachable. Is the backend running on port 8000?
           </p>
         )}
@@ -42,13 +40,13 @@ export function SystemStatus() {
           <>
             <p className="mt-2 text-2xl">
               {readiness.data.status === "ready" ? (
-                <span className="text-status-good">● Ready</span>
+                <span className="text-good">● Ready</span>
               ) : (
-                <span className="text-status-warning">◐ Not ready</span>
+                <span className="text-warning">◐ Not ready</span>
               )}
             </p>
             <table className="mt-6 w-full text-left text-sm">
-              <thead className="text-slate-400">
+              <thead className="text-muted">
                 <tr>
                   <th className="py-2 font-normal">Check</th>
                   <th className="py-2 font-normal">Status</th>
@@ -58,11 +56,11 @@ export function SystemStatus() {
               </thead>
               <tbody className="font-mono tabular-nums">
                 {Object.entries(readiness.data.checks).map(([name, check]) => (
-                  <tr key={name} className="border-t border-graphite-700">
+                  <tr key={name} className="border-t border-line">
                     <td className="py-2">{name}</td>
                     <td className="py-2">{check.status === "ok" ? "✓ ok" : "✕ fail"}</td>
                     <td className="py-2 text-right">{check.latency_ms.toFixed(1)} ms</td>
-                    <td className="py-2 pl-6 text-slate-400">{check.detail ?? "—"}</td>
+                    <td className="py-2 pl-6 text-muted">{check.detail ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -72,7 +70,7 @@ export function SystemStatus() {
       </section>
 
       {meta.data && (
-        <p className="mt-10 font-mono text-xs text-slate-400">
+        <p className="mt-10 font-mono text-xs text-muted">
           {meta.data.name} v{meta.data.version} · {meta.data.environment} · currency{" "}
           {meta.data.currency}
         </p>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: Geist;
+        src: url(../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2)
+          format("woff2");
+        font-weight: 100 900;
+      }
+      @font-face {
+        font-family: "Cairn Display";
+        src: url(../node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2)
+          format("woff2");
+      }
+      @font-face {
+        font-family: Mono;
+        src: url(../node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2)
+          format("woff2");
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1200px;
+        height: 630px;
+        overflow: hidden;
+      }
+      body {
+        background: radial-gradient(ellipse at 75% 30%, #16203a 0%, #0f1522 45%, #0b0d10 100%);
+        color: #e9ecef;
+        font-family: Geist;
+        display: grid;
+        grid-template-columns: 1.25fr 1fr;
+        gap: 56px;
+        padding: 72px 80px;
+        box-sizing: border-box;
+      }
+      .mark {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        font-size: 30px;
+        font-weight: 600;
+      }
+      .eyebrow {
+        margin-top: 72px;
+        font-size: 18px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #8a93a3;
+      }
+      h1 {
+        font-family: "Cairn Display";
+        font-weight: 400;
+        font-size: 80px;
+        line-height: 1.08;
+        letter-spacing: -0.02em;
+        margin: 18px 0 0;
+      }
+      .ledger {
+        align-self: center;
+        border-left: 1px solid #252a33;
+        padding-left: 28px;
+        font-family: Mono;
+        font-size: 17px;
+        color: #8a93a3;
+      }
+      .ledger p {
+        margin: 0 0 14px;
+        font-size: 13px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        border-bottom: 1px solid #252a33;
+        padding: 11px 0;
+      }
+      .row b {
+        color: #e9ecef;
+        font-weight: 400;
+      }
+      .total {
+        display: flex;
+        justify-content: space-between;
+        padding-top: 14px;
+        color: #e9ecef;
+        font-size: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <div>
+      <div class="mark">
+        <svg width="34" height="34" viewBox="0 0 20 20">
+          <g fill="#C8F25A">
+            <rect x="2" y="14" width="16" height="4" rx="2" />
+            <rect x="4.5" y="8" width="11" height="4" rx="2" />
+            <rect x="7" y="2" width="6" height="4" rx="2" />
+          </g></svg
+        >Cairn
+      </div>
+      <div class="eyebrow">AI Spend Intelligence</div>
+      <h1>Know what every AI dollar buys.</h1>
+    </div>
+    <div class="ledger">
+      <p>Illustrative demo data · USD</p>
+      <div class="row"><span>OpenAI · Support Assistant</span><b>$3,010.00</b></div>
+      <div class="row"><span>Anthropic · Code Review Bot</span><b>$2,284.40</b></div>
+      <div class="row"><span>OpenAI · Search Rerank</span><b>$1,180.75</b></div>
+      <div class="row"><span>Copilot · 120 seats</span><b>$2,280.00</b></div>
+      <div class="total"><span>Total</span><span>$8,755.15</span></div>
+    </div>
+  </body>
+</html>

@@ -14,6 +14,9 @@ FROM deps AS build
 COPY . .
 ARG VITE_API_BASE_URL=""
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+# Public site origin for canonical URLs and sitemap.xml; leave empty until there is a domain.
+ARG SITE_URL=""
+ENV SITE_URL=$SITE_URL
 RUN npm run build && npm run check:currency
 
 # Production: static files behind nginx (non-root).

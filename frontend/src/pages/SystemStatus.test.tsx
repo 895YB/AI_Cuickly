@@ -69,8 +69,8 @@ describe("Routing", () => {
     );
   });
 
-  it("renders not found for unknown routes", () => {
+  it("renders not found for unknown routes", async () => {
     renderWithProviders(<App />, { route: "/nope" });
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Page not found");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Page not found");
   });
 });

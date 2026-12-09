@@ -40,15 +40,15 @@ export function InviteAccept() {
       <ErrorNote error={lookup.error} />
       {invite && (
         <>
-          <p className="text-sm text-slate-400">
-            You were invited to <strong className="text-ink-100">{invite.org_name}</strong> as{" "}
-            <strong className="text-ink-100">{ROLE_LABELS[invite.role]}</strong> ({invite.email}).
+          <p className="text-sm text-muted">
+            You were invited to <strong className="text-fg">{invite.org_name}</strong> as{" "}
+            <strong className="text-fg">{ROLE_LABELS[invite.role]}</strong> ({invite.email}).
           </p>
           {invite.status !== "pending" && (
             <ErrorNote error={new Error(`This invitation is ${invite.status}.`)} />
           )}
           {wrongAccount && (
-            <p role="alert" className="text-sm text-status-warning">
+            <p role="alert" className="text-sm text-warning">
               You are signed in as {session.me?.email}. Sign out and sign in as {invite.email} to
               accept.
             </p>

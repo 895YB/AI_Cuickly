@@ -15,6 +15,8 @@ from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers, problem
 from app.core.logging import configure_logging, get_logger
 from app.directory.router import router as directory_router
+from app.insights.router import router as insights_router
+from app.marketing.router import router as marketing_router
 from app.tenancy.router import router as tenancy_router
 
 REQUEST_ID_HEADER = "X-Request-ID"
@@ -98,6 +100,8 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(tenancy_router)
     app.include_router(directory_router)
+    app.include_router(insights_router)
+    app.include_router(marketing_router)
     app.include_router(audit_router)
     return app
 
