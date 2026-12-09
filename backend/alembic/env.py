@@ -6,6 +6,7 @@ from logging.config import fileConfig
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
+import app.models  # noqa: F401 - registers every model on Base.metadata
 from alembic import context
 from app.core.config import get_settings
 from app.core.db import Base
@@ -19,7 +20,7 @@ target_metadata = Base.metadata
 
 def run_migrations_offline() -> None:
     context.configure(
-        url=get_settings().database_url,
+        url=get_settings().effective_migration_url,
         target_metadata=target_metadata,
         literal_binds=True,
         compare_type=True,
@@ -35,7 +36,7 @@ def _run(connection: Connection) -> None:
 
 
 async def run_migrations_online() -> None:
-    engine = create_async_engine(get_settings().database_url)
+    engine = create_async_engine(get_settings().effective_migration_url)
     async with engine.connect() as connection:
         await connection.run_sync(_run)
     await engine.dispose()

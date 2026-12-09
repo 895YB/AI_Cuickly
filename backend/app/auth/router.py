@@ -1,0 +1,213 @@
+import secrets
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, EmailStr, Field
+from sqlalchemy import func, select
+
+from app.auth.deps import DB, CurrentAuth
+from app.auth.models import User
+from app.auth.sessions import (
+    clear_session_cookie,
+    create_session,
+    revoke_session,
+    set_session_cookie,
+)
+from app.auth.workos import WorkOSClient, WorkOSError, WorkOSUser
+from app.core.config import Settings, get_settings
+from app.core.logging import get_logger
+from app.core.ratelimit import enforce_rate_limit
+from app.core.security import sign, unsign
+from app.tenancy.models import Membership, Organization
+
+router = APIRouter(prefix="/api/v1", tags=["auth"])
+log = get_logger("auth")
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+STATE_COOKIE = "cairn_oauth_state"
+STATE_MAX_AGE_S = 600
+
+
+def get_workos_client(settings: SettingsDep) -> WorkOSClient:
+    if settings.auth_provider != "workos" or not (
+        settings.workos_client_id and settings.workos_api_key
+    ):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "WorkOS sign-in is not configured.")
+    return WorkOSClient(settings.workos_client_id, settings.workos_api_key.get_secret_value())
+
+
+def safe_return_path(value: str | None) -> str:
+    """Only same-site relative paths; blocks open redirects like //evil.com or /\\evil.com."""
+    if not value or not value.startswith("/") or value.startswith("//") or "\\" in value:
+        return "/app"
+    return value
+
+
+class AuthConfig(BaseModel):
+    provider: Literal["workos", "dev"]
+
+
+class DevLoginRequest(BaseModel):
+    email: EmailStr
+    name: str | None = Field(default=None, max_length=200)
+
+
+class MembershipOut(BaseModel):
+    org_id: str
+    org_name: str
+    org_slug: str
+    role: str
+
+
+class MeOut(BaseModel):
+    id: str
+    email: str
+    name: str | None
+    memberships: list[MembershipOut]
+
+
+async def _find_or_create_user(
+    db: DB, *, email: str, name: str | None, workos_id: str | None
+) -> User:
+    user: User | None = None
+    if workos_id:
+        user = (
+            await db.execute(select(User).where(User.workos_user_id == workos_id))
+        ).scalar_one_or_none()
+    if user is None:
+        user = (
+            await db.execute(select(User).where(func.lower(User.email) == email.lower()))
+        ).scalar_one_or_none()
+        if user is not None and workos_id:
+            user.workos_user_id = workos_id
+    if user is None:
+        user = User(email=email, name=name, workos_user_id=workos_id)
+        db.add(user)
+        await db.flush()
+    elif name and not user.name:
+        user.name = name
+    return user
+
+
+@router.get("/auth/config", response_model=AuthConfig)
+async def auth_config(settings: SettingsDep) -> AuthConfig:
+    return AuthConfig(provider=settings.auth_provider)
+
+
+@router.get("/auth/login")
+async def login(
+    request: Request,
+    settings: SettingsDep,
+    client: Annotated[WorkOSClient, Depends(get_workos_client)],
+    return_to: Annotated[str | None, Query(max_length=500)] = None,
+) -> RedirectResponse:
+    state = secrets.token_urlsafe(24)
+    url = client.authorization_url(redirect_uri=settings.workos_redirect_uri, state=state)
+    response = RedirectResponse(url, status_code=status.HTTP_302_FOUND)
+    signed = sign(
+        f"{state}|{safe_return_path(return_to)}", settings.session_secret.get_secret_value()
+    )
+    response.set_cookie(
+        STATE_COOKIE,
+        signed,
+        max_age=STATE_MAX_AGE_S,
+        httponly=True,
+        secure=settings.cookie_secure,
+        samesite="lax",
+        path="/api/v1/auth",
+    )
+    return response
+
+
+@router.get("/auth/callback")
+async def callback(
+    request: Request,
+    db: DB,
+    settings: SettingsDep,
+    client: Annotated[WorkOSClient, Depends(get_workos_client)],
+    code: Annotated[str, Query(max_length=500)],
+    state: Annotated[str, Query(max_length=200)],
+) -> RedirectResponse:
+    await enforce_rate_limit(request, "auth-callback", limit=30, window_s=60)
+    stored = request.cookies.get(STATE_COOKIE)
+    value = (
+        unsign(stored, settings.session_secret.get_secret_value(), max_age_s=STATE_MAX_AGE_S)
+        if stored
+        else None
+    )
+    expected_state, _, return_to = (value or "").partition("|")
+    if not value or not secrets.compare_digest(expected_state, state):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Sign-in expired or was tampered with. Try again."
+        )
+
+    try:
+        profile: WorkOSUser = await client.authenticate_with_code(code)
+    except WorkOSError as exc:
+        log.warning("workos_code_exchange_failed", reason=str(exc))
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign-in failed. Try again.") from exc
+    if not profile.email_verified:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Verify your email address, then sign in again."
+        )
+
+    user = await _find_or_create_user(
+        db, email=profile.email, name=profile.full_name, workos_id=profile.id
+    )
+    token = await create_session(db, user, request, settings)
+    await db.commit()
+
+    response = RedirectResponse(
+        settings.frontend_url.rstrip("/") + safe_return_path(return_to),
+        status_code=status.HTTP_302_FOUND,
+    )
+    response.delete_cookie(STATE_COOKIE, path="/api/v1/auth")
+    set_session_cookie(response, token, settings)
+    return response
+
+
+@router.post("/auth/dev-login", status_code=status.HTTP_204_NO_CONTENT)
+async def dev_login(
+    body: DevLoginRequest, request: Request, response: Response, db: DB, settings: SettingsDep
+) -> None:
+    # Settings validation already refuses AUTH_PROVIDER=dev outside local/test; checked again here.
+    if settings.auth_provider != "dev" or settings.app_env not in ("local", "test"):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found.")
+    await enforce_rate_limit(request, "dev-login", limit=60, window_s=60)
+    user = await _find_or_create_user(db, email=str(body.email), name=body.name, workos_id=None)
+    token = await create_session(db, user, request, settings)
+    await db.commit()
+    set_session_cookie(response, token, settings)
+
+
+@router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def logout(request: Request, response: Response, db: DB, settings: SettingsDep) -> None:
+    token = request.cookies.get(settings.session_cookie_name)
+    if token:
+        await revoke_session(db, token)
+        await db.commit()
+    clear_session_cookie(response, settings)
+
+
+@router.get("/me", response_model=MeOut)
+async def me(auth: CurrentAuth, db: DB) -> MeOut:
+    # RLS lets a user read their own memberships and those organizations, nothing else.
+    rows = (
+        await db.execute(
+            select(Membership, Organization)
+            .join(Organization, Organization.id == Membership.org_id)
+            .where(Membership.user_id == auth.user.id)
+            .order_by(Organization.name)
+        )
+    ).all()
+    await db.commit()  # persists the last_seen_at refresh, if any
+    return MeOut(
+        id=str(auth.user.id),
+        email=auth.user.email,
+        name=auth.user.name,
+        memberships=[
+            MembershipOut(org_id=str(o.id), org_name=o.name, org_slug=o.slug, role=m.role)
+            for m, o in rows
+        ],
+    )
