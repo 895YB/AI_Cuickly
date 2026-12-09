@@ -12,13 +12,12 @@ import {
   TrendingUp,
 } from "lucide-react";
 
-/** The ten rail items (no nested menus). `phase` marks workspaces not built yet. */
+/** The ten rail items (no nested menus). */
 export type NavItem = {
   to: string;
   label: string;
   icon: LucideIcon;
   question: string;
-  phase?: number;
   section?: "workspaces";
   /** Organization-wide views a team lead cannot open (they see only their teams' spend). */
   wholeOrg?: boolean;
@@ -84,7 +83,6 @@ export const NAV: NavItem[] = [
     label: "Optimization",
     icon: Sparkles,
     question: "Where can we spend less for the same result?",
-    phase: 10,
     section: "workspaces",
   },
   {

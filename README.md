@@ -3,7 +3,7 @@
 > *Know what every AI dollar buys.* One attributed, explainable USD ledger of spend across AI providers, models, seats and teams.
 > "Cairn" is a working codename (see `docs/phase-1/01-product-strategy.md` §9).
 
-**Status:** Phases 1–9 are on `main`. Phase 9 (Control: app registry, alert rules, team-lead scoping, budgets and the audit log in one place) is built and tested and awaits approval. Phase 6 is approved; its check against a real GitHub organization with Copilot seats is still pending.
+**Status:** Phases 1–10 are on `main`. Phase 10 (Optimization: rules-based recommendations with their formulas and sources, decisions, measured realized savings, a price catalog you enter and a model comparison) is built and tested and awaits approval. Phase 6 is approved; its check against a real GitHub organization with Copilot seats is still pending.
 
 ## Build progress
 
@@ -19,11 +19,15 @@ Cairn is built in 13 phases. Each one ends with tests and an approval gate (`doc
 | 6. Adoption | GitHub Copilot connector (seats + daily usage reports), active users, idle seats, adoption by department, feature, editor and model adoption, identity links | ✅ Approved (real-account check pending: tested against a GitHub-shaped fake; needs a pilot org with Copilot seats) |
 | 7. Cost | Cost explorer and breakdowns, token split, change explanation, month-end forecast with backtest, anomalies, budgets, alerts (in-app + email), CSV export, manual and CSV subscriptions | ✅ Approved |
 | 8. ROI | Measured unit costs (per 1M tokens, per seat, per active user), versioned and audited assumptions, estimated value and break-even minutes, always labelled EST | ✅ Approved |
-| 9. Control | Budgets, AI app registry (approved / under review / not approved / retired), alert rules (which alerts fire and who is emailed), team leads limited to their teams' spend, role matrix, audit log | 🟡 On `main`, awaiting approval |
-| 10 | Optimization | Not started |
+| 9. Control | Budgets, AI app registry (approved / under review / not approved / retired), alert rules (which alerts fire and who is emailed), team leads limited to their teams' spend, role matrix, audit log | ✅ Approved |
+| 10. Optimization | Unused seats, duplicate tools, idle keys, cheaper model candidates and budget risk, each with formula, inputs and sources; accept / dismiss / realized (measured); price catalog entered by you; model comparison | 🟡 On `main`, awaiting approval |
 | 11–13 | More integrations, testing and security hardening, production | Not started |
 
-**Phase 9 gate (proposed; the roadmap left it blank):** every Control change is role-checked and audited, and a
+**Phase 10 gate (proposed; the roadmap left it blank):** every recommendation shows its formula and each input with
+its source; actions only record decisions and are audited; realized savings are measured from the data afterwards.
+Guide: `docs/optimization.md`. Decisions: `docs/adr/0010-optimization.md`.
+
+**Phase 9 gate (proposed in ADR 0009, approved):** every Control change is role-checked and audited, and a
 team lead's spend views contain only their own teams. Guide: `docs/control.md`. Decisions: `docs/adr/0009-control.md`.
 
 **Phase 8 gate:** measured and estimated figures are separated everywhere: separate endpoints and
@@ -147,6 +151,15 @@ idle seats (30+ days) with their evidence, and adoption by department, feature, 
 seat and GitHub reports no seat price, so it is not counted as spend. See `docs/integrations.md`.
 
 Amounts are USD only: rows reported in another currency are left out and counted, never converted.
+
+## Optimization
+
+**Optimization** (`/app/optimization`) lists recommendations from fixed rules: unused seats, duplicate tools, idle
+API keys (hygiene), cheaper model candidates and budget risk. Each shows its formula and every input with its source;
+estimates carry the EST chip and the headline counts only high and medium confidence. Owners, admins and finance
+accept, dismiss (with a reason) or mark them realized, which Cairn then measures from the data. Cairn ships no model
+prices: you enter them with their source and date in the price catalog. The model comparison sets your measured cost
+per 1M tokens beside those prices. Cairn never changes anything at a provider. See `docs/optimization.md`.
 
 ## Control
 

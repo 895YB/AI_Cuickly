@@ -690,3 +690,93 @@ export type ControlAccess = {
   team_leads: { user_id: string; email: string; name: string | null; teams: TeamRef[] }[];
   teams: TeamRef[];
 };
+
+// ---------------------------------------------------------------- Optimization (Phase 10)
+
+export type RecRule =
+  "unused_seats" | "duplicate_tools" | "idle_keys" | "model_mix" | "budget_risk";
+export type RecStatus = "open" | "accepted" | "dismissed" | "realized";
+export type Confidence = "high" | "medium" | "low";
+export type RecInput = { name: string; value: string; source: string };
+export type Recommendation = {
+  id: string;
+  rule: RecRule;
+  rule_label: string;
+  title: string;
+  kind: "savings" | "hygiene" | "risk";
+  confidence: Confidence;
+  est_monthly_savings: string | null;
+  formula: string;
+  assumptions: RecInput[];
+  evidence: { label: string; detail: string }[];
+  evidence_hidden: number;
+  status: RecStatus;
+  still_applies: boolean;
+  reason: string | null;
+  baseline_monthly_cost: string | null;
+  current_monthly_cost: string | null;
+  measured_change: string | null;
+  realized_monthly_savings: string | null;
+  trackable: boolean;
+  decided_by: string | null;
+  decided_at: string | null;
+  first_seen_at: string;
+};
+export type Recommendations = {
+  evidence: "measured" | "demo";
+  window_start: string;
+  window_end: string;
+  totals: {
+    open_savings: string;
+    open_savings_low: string;
+    open_count: number;
+    accepted_savings: string;
+    realized_savings: string;
+    unpriced: number;
+  };
+  counts: Record<string, number>;
+  items: Recommendation[];
+};
+export type RecAction = "accept" | "dismiss" | "mark_realized" | "reopen";
+export type OptimizeSettings = {
+  unused_seat_days: number;
+  idle_key_days: number;
+  model_mix_min_usd: string;
+  model_mix_min_pct: number;
+};
+export type ModelPrice = {
+  id: string;
+  provider: string;
+  provider_label: string;
+  model: string;
+  family: string | null;
+  input_per_m: string;
+  output_per_m: string;
+  cache_read_per_m: string | null;
+  cache_write_per_m: string | null;
+  source_url: string;
+  checked_on: string;
+  age_days: number;
+  updated_by: string | null;
+  updated_at: string;
+};
+export type LabRow = {
+  provider: string;
+  provider_label: string;
+  model: string;
+  in_use: boolean;
+  tokens: Record<string, number>;
+  measured_cost: string | null;
+  measured_per_m: Record<string, string>;
+  catalog: ModelPrice | null;
+  catalog_cost: string | null;
+  catalog_gap: string | null;
+};
+export type ModelLab = {
+  evidence: "measured" | "demo";
+  window_start: string;
+  window_end: string;
+  rows: LabRow[];
+  quality: string;
+  latency: string;
+};

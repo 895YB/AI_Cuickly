@@ -75,7 +75,6 @@ export function AppLayout() {
       id: `page:${n.to}`,
       label: n.label,
       group: "Pages",
-      hint: n.phase ? `Phase ${n.phase}` : undefined,
       keywords: n.question,
       run: () => go(n.to),
     }));

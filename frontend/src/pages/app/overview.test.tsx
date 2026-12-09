@@ -104,13 +104,6 @@ describe("App shell", () => {
     );
   });
 
-  it("shows honest placeholders for workspaces that are not built", async () => {
-    mockApi({ "GET /api/v1/me": { status: 200, body: ME_OWNER } });
-    renderWithProviders(<App />, { route: "/app/optimization" });
-    expect(await screen.findByText("Optimization is not built yet")).toBeInTheDocument();
-    expect(screen.getByText(/phase 10/)).toBeInTheDocument();
-  });
-
   it("switches to the paper theme and remembers it", async () => {
     mockApi({
       "GET /api/v1/me": { status: 200, body: ME_OWNER },

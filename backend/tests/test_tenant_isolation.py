@@ -57,6 +57,10 @@ TENANT_GET_ENDPOINTS = [
     "/api/v1/applications",
     "/api/v1/alert-rules",
     "/api/v1/control/access",
+    "/api/v1/recommendations",
+    "/api/v1/model-prices",
+    "/api/v1/optimization/settings",
+    "/api/v1/optimization/models",
     "/api/v1/subscriptions",
 ]
 

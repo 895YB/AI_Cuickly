@@ -35,8 +35,8 @@ const AppHome = lazy(() =>
 const Overview = lazy(() =>
   import("./pages/app/Overview.tsx").then((m) => ({ default: m.Overview })),
 );
-const Workspace = lazy(() =>
-  import("./pages/app/Workspace.tsx").then((m) => ({ default: m.Workspace })),
+const Optimization = lazy(() =>
+  import("./pages/app/optimize/Optimization.tsx").then((m) => ({ default: m.Optimization })),
 );
 const SettingsLayout = lazy(() =>
   import("./pages/app/Settings.tsx").then((m) => ({ default: m.SettingsLayout })),
@@ -71,7 +71,6 @@ const Roi = lazy(() => import("./pages/app/roi/Roi.tsx").then((m) => ({ default:
 const Control = lazy(() =>
   import("./pages/app/control/Control.tsx").then((m) => ({ default: m.Control })),
 );
-const WORKSPACES = ["optimization"];
 
 function Fallback() {
   return <div className="min-h-screen bg-page" aria-busy="true" />;
@@ -116,9 +115,7 @@ export function App() {
               <Route path="cost" element={<Cost />} />
               <Route path="roi" element={<Roi />} />
               <Route path="control" element={<Control />} />
-              {WORKSPACES.map((w) => (
-                <Route key={w} path={w} element={<Workspace path={`/app/${w}`} />} />
-              ))}
+              <Route path="optimization" element={<Optimization />} />
               <Route path="settings" element={<SettingsLayout />}>
                 <Route index element={<Navigate to="organization" replace />} />
                 <Route path="organization" element={<OrganizationSettings />} />

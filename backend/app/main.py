@@ -20,6 +20,7 @@ from app.directory.router import router as directory_router
 from app.insights.router import router as insights_router
 from app.integrations.router import router as integrations_router
 from app.marketing.router import router as marketing_router
+from app.optimize.router import router as optimize_router
 from app.roi.router import router as roi_router
 from app.spend.router import router as spend_router
 from app.spend.subscriptions import router as subscriptions_router
@@ -113,6 +114,7 @@ def create_app() -> FastAPI:
     app.include_router(subscriptions_router)
     app.include_router(roi_router)
     app.include_router(control_router)
+    app.include_router(optimize_router)
     app.include_router(marketing_router)
     app.include_router(audit_router)
     return app

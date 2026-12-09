@@ -15,6 +15,7 @@ from app.integrations.models import (
     UsageFact,
 )
 from app.marketing.models import DemoRequest
+from app.optimize.models import ModelPrice, OptimizeSettings, Recommendation
 from app.roi.models import RoiAssumptions
 from app.spend.models import (
     AlertEvent,
@@ -42,11 +43,14 @@ __all__ = [
     "Integration",
     "Invitation",
     "Membership",
+    "ModelPrice",
+    "OptimizeSettings",
     "OrgDataKey",
     "Organization",
     "Person",
     "Project",
     "RawRecord",
+    "Recommendation",
     "RoiAssumptions",
     "Seat",
     "SpendSettings",
