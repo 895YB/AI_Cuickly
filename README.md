@@ -3,7 +3,7 @@
 > *Know what every AI dollar buys.* One attributed, explainable USD ledger of spend across AI providers, models, seats and teams.
 > "Cairn" is a working codename (see `docs/phase-1/01-product-strategy.md` §9).
 
-**Status:** Phase 4 (design system, app shell, Overview on demo data, marketing homepage) complete, awaiting approval.
+**Status:** Phases 1–4 are on `main`. Phase 4 (design system, app shell, Overview on demo data, marketing homepage) is complete and awaiting sign-off; Phase 5 (real OpenAI and Anthropic data) is next.
 
 ## Build progress
 
@@ -14,8 +14,8 @@ Cairn is built in 13 phases. Each one ends with tests and an approval gate (`doc
 | 1. Planning | Strategy, requirements, architecture, data model, API, design, roadmap (`docs/phase-1/`) | ✅ Approved |
 | 2. Setup | Monorepo, Docker Compose, Alembic, CI, health checks | ✅ Approved |
 | 3. Auth & orgs | Sign-in, organizations, roles, directory, row-level security, audit log | ✅ Approved |
-| 4. Design system & dashboard | Tokens, themes, components, chart kit, app shell, ⌘K, Overview on demo data, marketing homepage | 🟡 Done, awaiting approval |
-| 5. Visibility + ingestion | Connector framework, OpenAI + Anthropic connectors tested on real accounts | Not started |
+| 4. Design system & dashboard | Tokens, themes, components, chart kit, app shell, ⌘K, Overview on demo data, marketing homepage | 🟡 On `main`, awaiting approval |
+| 5. Visibility + ingestion | Connector framework, OpenAI + Anthropic connectors tested on real accounts | Next |
 | 6–10 | Adoption, Cost, ROI, Control, Optimization | Not started |
 | 11–13 | More integrations, testing and security hardening, production | Not started |
 
