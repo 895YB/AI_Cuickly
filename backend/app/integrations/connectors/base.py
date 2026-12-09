@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
@@ -135,3 +136,27 @@ def to_int(value: Any) -> int:
     if isinstance(value, bool):
         raise InvalidResponse("Unexpected boolean where a count was expected.")
     return int(value)
+
+
+_KEYLIKE = re.compile(r"(sk-[A-Za-z0-9_\-]{6,})")
+
+
+def provider_detail(body: Any, secret: str, limit: int = 300) -> str:
+    """The provider's own error message, safe to store and show: one line, at most `limit`
+    characters, with the credential and anything key-shaped removed. Empty if none."""
+    message: Any = None
+    if isinstance(body, dict):
+        error = body.get("error")
+        message = error.get("message") if isinstance(error, dict) else error
+        message = message or body.get("message")
+    if not isinstance(message, str):
+        return ""
+    text = " ".join(message.split())
+    if len(secret) >= 8:  # a shorter "secret" would only mangle ordinary words
+        text = text.replace(secret, "[redacted]")
+    text = _KEYLIKE.sub("[redacted]", text)
+    return text[:limit].rstrip()
+
+
+def with_detail(summary: str, detail: str) -> str:
+    return f"{summary} {detail}" if detail else summary

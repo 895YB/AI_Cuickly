@@ -34,7 +34,9 @@ from app.integrations.connectors.base import (
     RawRow,
     chunks,
     day_start,
+    provider_detail,
     to_int,
+    with_detail,
 )
 from app.integrations.normalize import canonical_model
 
@@ -76,6 +78,7 @@ class OpenAIConnector:
     includes_today = True
 
     def __init__(self, api_key: str, *, transport: httpx.AsyncBaseTransport | None = None) -> None:
+        self._secret = api_key  # only for scrubbing provider error messages
         self._client = httpx.AsyncClient(
             base_url=get_settings().openai_base_url,
             headers={"Authorization": f"Bearer {api_key}", "User-Agent": "Cairn/0.1"},
@@ -110,18 +113,35 @@ class OpenAIConnector:
                     )
                 await _sleep(_retry_after(response, attempt))
                 continue
+            detail = ""
+            if response.status_code >= 400:
+                try:
+                    body: Any = response.json()
+                except ValueError:
+                    body = None
+                detail = provider_detail(body, self._secret)
+                if detail:
+                    detail = f"OpenAI said: {detail}"
             if response.status_code == 401:
                 raise AuthFailed(
-                    "OpenAI rejected the key. Check that it is an Admin key (sk-admin-…) "
-                    "and that it has not been revoked."
+                    with_detail(
+                        "OpenAI rejected the key. Check that it is an Admin key (sk-admin-…) "
+                        "and that it has not been revoked.",
+                        detail,
+                    )
                 )
             if response.status_code == 403:
                 raise MissingPermission(
-                    "The key cannot read organization usage. OpenAI requires an Admin key "
-                    "created by an organization owner."
+                    with_detail(
+                        "The key cannot read organization usage. OpenAI requires an Admin key "
+                        "created by an organization owner.",
+                        detail,
+                    )
                 )
             if response.status_code >= 400:
-                raise ConnectorError(f"OpenAI rejected the request ({response.status_code}).")
+                raise ConnectorError(
+                    with_detail(f"OpenAI rejected the request ({response.status_code}).", detail)
+                )
             try:
                 data: dict[str, Any] = json.loads(response.text, parse_float=str)
             except json.JSONDecodeError as exc:

@@ -34,7 +34,9 @@ from app.integrations.connectors.base import (
     RawRow,
     chunks,
     day_start,
+    provider_detail,
     to_int,
+    with_detail,
 )
 from app.integrations.normalize import canonical_model
 
@@ -59,6 +61,7 @@ class AnthropicConnector:
     includes_today = False
 
     def __init__(self, api_key: str, *, transport: httpx2.AsyncBaseTransport | None = None) -> None:
+        self._secret = api_key  # only for scrubbing provider error messages
         http_client = httpx2.AsyncClient(transport=transport) if transport else None
         self._client = AsyncAnthropic(
             api_key=api_key,
@@ -74,15 +77,25 @@ class AnthropicConnector:
         await self._client.close()
 
     def _translate(self, exc: Exception) -> ConnectorError:
+        detail = ""
+        if isinstance(exc, anthropic.APIStatusError):
+            detail = provider_detail(exc.body, self._secret)
+            detail = f"Anthropic said: {detail}" if detail else ""
         if isinstance(exc, anthropic.AuthenticationError):
             return AuthFailed(
-                "Anthropic rejected the key. Check that it is an Admin key (sk-ant-admin…) "
-                "and that it has not been revoked or expired."
+                with_detail(
+                    "Anthropic rejected the key. Check that it is an Admin key (sk-ant-admin…) "
+                    "and that it has not been revoked or expired.",
+                    detail,
+                )
             )
         if isinstance(exc, anthropic.PermissionDeniedError):
             return MissingPermission(
-                "The key cannot read usage and cost. Anthropic requires an Admin API key "
-                "for a Claude Console organization."
+                with_detail(
+                    "The key cannot read usage and cost. Anthropic requires an Admin API key "
+                    "for a Claude Console organization.",
+                    detail,
+                )
             )
         if isinstance(exc, anthropic.RateLimitError):
             return RateLimited("Anthropic is rate limiting requests. Cairn will retry.")
@@ -93,7 +106,9 @@ class AnthropicConnector:
                 return ProviderUnavailable(
                     f"Anthropic returned an error ({exc.status_code}). Cairn will retry."
                 )
-            return ConnectorError(f"Anthropic rejected the request ({exc.status_code}).")
+            return ConnectorError(
+                with_detail(f"Anthropic rejected the request ({exc.status_code}).", detail)
+            )
         return InvalidResponse("Anthropic returned a response Cairn could not read.")
 
     @staticmethod

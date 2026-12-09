@@ -9,7 +9,13 @@ import pytest
 from app.integrations.connectors import NORMALIZERS
 from app.integrations.connectors import openai as openai_mod
 from app.integrations.connectors.anthropic import AnthropicConnector
-from app.integrations.connectors.base import AuthFailed, MissingPermission, chunks
+from app.integrations.connectors.base import (
+    AuthFailed,
+    ConnectorError,
+    MissingPermission,
+    chunks,
+    provider_detail,
+)
 from app.integrations.connectors.openai import OpenAIConnector
 from app.integrations.normalize import canonical_model
 from tests.fakes import (
@@ -148,6 +154,34 @@ async def test_openai_discovers_projects_and_keys() -> None:
     assert ("project", "proj_a", None) in kinds and ("api_key", "key_2", "proj_b") in kinds
 
 
+async def test_openai_explains_a_bad_request_without_the_key() -> None:
+    import httpx
+
+    def bad(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            400,
+            json={
+                "error": {
+                    "message": f"Invalid value for 'start_time'.\n Key {OPENAI_KEY} sk-other-123456789"
+                }
+            },
+        )
+
+    conn = OpenAIConnector(OPENAI_KEY, transport=httpx.MockTransport(bad))
+    with pytest.raises(ConnectorError) as info:
+        await conn.validate()
+    await conn.aclose()
+    message = info.value.message
+    assert message.startswith("OpenAI rejected the request (400). OpenAI said: Invalid value")
+    assert OPENAI_KEY not in message and "sk-other" not in message and "\n" not in message
+
+
+def test_provider_detail_is_bounded_and_tolerant() -> None:
+    assert provider_detail(None, "x") == ""
+    assert provider_detail({"error": "plain text"}, "x") == "plain text"
+    assert provider_detail({"message": "m" * 1000}, "x") == "m" * 300
+
+
 # ---------- Anthropic
 
 
@@ -182,6 +216,29 @@ async def test_anthropic_errors_are_explained() -> None:
         with pytest.raises(error):
             await conn.validate()
         await conn.aclose()
+
+
+async def test_anthropic_explains_a_bad_request_without_the_key() -> None:
+    import httpx2
+
+    def bad(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(
+            400,
+            json={
+                "type": "error",
+                "error": {
+                    "type": "invalid_request_error",
+                    "message": f"starting_at is too early ({ANTHROPIC_KEY})",
+                },
+            },
+        )
+
+    conn = AnthropicConnector(ANTHROPIC_KEY, transport=httpx2.MockTransport(bad))
+    with pytest.raises(ConnectorError) as info:
+        await conn.validate()
+    await conn.aclose()
+    assert "Anthropic said: starting_at is too early" in info.value.message
+    assert ANTHROPIC_KEY not in info.value.message
 
 
 async def test_anthropic_discovers_workspaces_and_keys() -> None:
