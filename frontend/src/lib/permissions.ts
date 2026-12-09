@@ -1,12 +1,28 @@
 /** Mirrors the server's role → permission map for showing or hiding controls.
  *  The server remains the authority; hidden buttons are a convenience, not security. */
 export type UiPermission =
-  "org:write" | "members:read" | "members:write" | "directory:write" | "audit:read";
+  | "org:write"
+  | "members:read"
+  | "members:write"
+  | "directory:write"
+  | "audit:read"
+  | "integrations:read"
+  | "integrations:write";
+
+const ADMIN: UiPermission[] = [
+  "org:write",
+  "members:read",
+  "members:write",
+  "directory:write",
+  "audit:read",
+  "integrations:read",
+  "integrations:write",
+];
 
 const ROLE_PERMISSIONS: Record<string, UiPermission[]> = {
-  owner: ["org:write", "members:read", "members:write", "directory:write", "audit:read"],
-  admin: ["org:write", "members:read", "members:write", "directory:write", "audit:read"],
-  finance: ["members:read", "audit:read"],
+  owner: ADMIN,
+  admin: ADMIN,
+  finance: ["members:read", "audit:read", "integrations:read"],
   team_lead: ["members:read"],
   viewer: [],
 };

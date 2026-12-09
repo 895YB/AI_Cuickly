@@ -53,6 +53,19 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     invitation_ttl_days: int = 7
 
+    # --- Integrations (Phase 5) ---
+    # Master key for the credential vault: 32 random bytes, base64-encoded. It wraps each
+    # organization's data key; provider credentials are never stored unencrypted. Generate one with
+    #   python -c "import base64,os; print(base64.b64encode(os.urandom(32)).decode())"
+    # In production this comes from the secret manager (a KMS-backed key is planned for Phase 13).
+    credentials_master_key: SecretStr | None = None
+    openai_base_url: str = "https://api.openai.com/v1"
+    anthropic_base_url: str = "https://api.anthropic.com"
+    sync_interval_minutes: int = 60
+    initial_backfill_days: int = 90
+    # Days re-fetched before the last synced day, because providers revise recent figures.
+    sync_overlap_days: int = 3
+
     # Seconds each readiness dependency check may take before it counts as failed.
     readiness_timeout_s: float = 2.0
 
@@ -74,6 +87,20 @@ class Settings(BaseSettings):
                 raise ValueError("SESSION_SECRET must be at least 32 characters")
             if not self.cookie_secure:
                 raise ValueError("COOKIE_SECURE must be true in staging and production")
+            if self.credentials_master_key is None:
+                raise ValueError("CREDENTIALS_MASTER_KEY must be set in staging and production")
+        if self.credentials_master_key is not None:
+            import base64
+            import binascii
+
+            try:
+                raw = base64.b64decode(
+                    self.credentials_master_key.get_secret_value(), validate=True
+                )
+            except (binascii.Error, ValueError) as exc:
+                raise ValueError("CREDENTIALS_MASTER_KEY must be base64") from exc
+            if len(raw) != 32:
+                raise ValueError("CREDENTIALS_MASTER_KEY must decode to 32 bytes")
         if self.auth_provider == "workos" and not (self.workos_client_id and self.workos_api_key):
             raise ValueError(
                 "WORKOS_CLIENT_ID and WORKOS_API_KEY are required for AUTH_PROVIDER=workos"

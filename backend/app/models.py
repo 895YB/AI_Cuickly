@@ -3,19 +3,35 @@
 from app.audit.models import AuditLog
 from app.auth.models import User, UserSession
 from app.directory.models import Department, Person, Project, Team
+from app.integrations.models import (
+    AttributionRule,
+    ExternalEntity,
+    Integration,
+    OrgDataKey,
+    RawRecord,
+    SyncRun,
+    UsageFact,
+)
 from app.marketing.models import DemoRequest
 from app.tenancy.models import Invitation, Membership, Organization
 
 __all__ = [
+    "AttributionRule",
     "AuditLog",
     "DemoRequest",
     "Department",
+    "ExternalEntity",
+    "Integration",
     "Invitation",
     "Membership",
+    "OrgDataKey",
     "Organization",
     "Person",
     "Project",
+    "RawRecord",
+    "SyncRun",
     "Team",
+    "UsageFact",
     "User",
     "UserSession",
 ]

@@ -3,16 +3,6 @@ import { PageHeader } from "../../components/ui.tsx";
 import { NAV } from "../../lib/nav.ts";
 
 const PLANS: Record<string, string[]> = {
-  "/app/graph": [
-    "Every provider, model, app, team and person as one explorable graph",
-    "Edge width shows spend in the selected range",
-    "An accessible list view of the same data",
-  ],
-  "/app/visibility": [
-    "An inventory of AI tools, models and API keys in use",
-    "Which team and project each key belongs to",
-    "New or unapproved tools, as soon as they appear",
-  ],
   "/app/adoption": [
     "Active users and seat utilization by department",
     "Idle seats, with the evidence behind each one",
@@ -37,11 +27,6 @@ const PLANS: Record<string, string[]> = {
     "Unused seats, duplicate tools and idle keys",
     "Cheaper model candidates, priced from your own usage",
     "Every recommendation shows its formula, inputs and sources",
-  ],
-  "/app/integrations": [
-    "Read-only connectors, starting with OpenAI and Anthropic",
-    "Sync status, freshness and reconciliation against provider totals",
-    "Keys stored encrypted, never shown again after saving",
   ],
 };
 

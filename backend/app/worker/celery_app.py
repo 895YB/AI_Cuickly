@@ -1,4 +1,4 @@
-"""Celery application: background syncs, aggregation and intelligence jobs live here from Phase 5.
+"""Celery application: provider syncs (app/integrations/tasks.py) and, later, intelligence jobs.
 
 Run locally:
     celery -A app.worker.celery_app worker --loglevel=INFO
@@ -11,7 +11,12 @@ from app.core.config import get_settings
 
 settings = get_settings()
 
-celery_app = Celery("cairn", broker=settings.redis_url, backend=settings.redis_url)
+celery_app = Celery(
+    "cairn",
+    broker=settings.redis_url,
+    backend=settings.redis_url,
+    include=["app.integrations.tasks"],
+)
 celery_app.conf.update(
     task_serializer="json",
     result_serializer="json",
@@ -23,6 +28,8 @@ celery_app.conf.update(
     result_expires=3600,
     beat_schedule={
         "heartbeat": {"task": "cairn.heartbeat", "schedule": 300.0},
+        # Queues a sync for every integration whose last attempt is older than the interval.
+        "sync-due": {"task": "cairn.sync_due", "schedule": 900.0},
     },
 )
 

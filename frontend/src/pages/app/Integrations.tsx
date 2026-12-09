@@ -1,0 +1,692 @@
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { KeyRound, Plus, RefreshCw } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Chip, StatusChip } from "../../components/chips.tsx";
+import { Banner } from "../../components/states.tsx";
+import {
+  Button,
+  Empty,
+  ErrorNote,
+  Loading,
+  PageHeader,
+  Section,
+  Select,
+  Table,
+  TextInput,
+  cell,
+} from "../../components/ui.tsx";
+import {
+  api,
+  type AttributionRule,
+  type EntityKind,
+  type ExternalEntity,
+  type Integration,
+  type Project,
+  type Provider,
+  type SyncRun,
+} from "../../lib/api.ts";
+import { formatAmount } from "../../lib/money.ts";
+import { NAV } from "../../lib/nav.ts";
+import { can } from "../../lib/permissions.ts";
+import { useSession } from "../../lib/sessionContext.ts";
+import { timeAgo } from "../../lib/time.ts";
+
+const QUESTION = NAV.find((n) => n.to === "/app/integrations")?.question ?? "";
+
+/** Everything derived from synced data goes stale when an integration changes. */
+function refreshAll(qc: QueryClient) {
+  for (const key of [
+    "integrations",
+    "integration-runs",
+    "external-entities",
+    "attribution-rules",
+    "overview",
+    "inventory",
+    "asset-graph",
+  ])
+    void qc.invalidateQueries({ queryKey: [key] });
+}
+
+export function Integrations() {
+  const session = useSession();
+  const canWrite = can(session.currentOrg?.role, "integrations:write");
+  const isDemo = session.currentOrg?.is_demo ?? false;
+  const [connecting, setConnecting] = useState(false);
+  const integrations = useQuery({
+    queryKey: ["integrations"],
+    queryFn: () => api<Integration[]>("/api/v1/integrations"),
+    // Poll while a first sync is running, so the page updates by itself.
+    refetchInterval: (q) => (q.state.data?.some((i) => i.health === "syncing") ? 5000 : false),
+  });
+  const list = integrations.data ?? [];
+  const showForm = canWrite && !isDemo && (connecting || (integrations.isSuccess && !list.length));
+
+  return (
+    <div className="flex max-w-5xl flex-col gap-8">
+      <PageHeader
+        title="Integrations"
+        question={QUESTION}
+        actions={
+          canWrite &&
+          !isDemo &&
+          list.length > 0 &&
+          !connecting && (
+            <Button variant="primary" onClick={() => setConnecting(true)}>
+              <Plus aria-hidden="true" className="size-4" /> Connect a provider
+            </Button>
+          )
+        }
+      />
+      {isDemo && (
+        <Banner kind="demo">
+          The demo workspace shows invented data and cannot connect real providers. Switch to your
+          own organization to connect OpenAI or Anthropic.
+        </Banner>
+      )}
+      <ErrorNote error={integrations.error} onRetry={() => void integrations.refetch()} />
+      {showForm && (
+        <ConnectForm
+          onDone={() => setConnecting(false)}
+          onCancel={list.length ? () => setConnecting(false) : undefined}
+        />
+      )}
+      {integrations.isPending ? (
+        <Loading />
+      ) : (
+        integrations.isSuccess &&
+        !list.length &&
+        !canWrite && (
+          <Empty title="No providers connected yet">
+            Ask an owner or admin of this organization to connect OpenAI or Anthropic.
+          </Empty>
+        )
+      )}
+      {list.map((i) => (
+        <IntegrationPanel key={i.id} integration={i} canWrite={canWrite} />
+      ))}
+      {list.length > 0 && <Attribution canWrite={canWrite} />}
+    </div>
+  );
+}
+
+const KEY_HELP: Record<Provider, { label: string; where: string; prefix: string }> = {
+  openai: {
+    label: "OpenAI Admin key",
+    where: "platform.openai.com → Settings → Organization → Admin keys",
+    prefix: "sk-admin-",
+  },
+  anthropic: {
+    label: "Anthropic Admin API key",
+    where: "the Claude Console → Settings → Admin keys",
+    prefix: "sk-ant-admin",
+  },
+};
+
+function ConnectForm({ onDone, onCancel }: { onDone: () => void; onCancel?: () => void }) {
+  const qc = useQueryClient();
+  const [provider, setProvider] = useState<Provider>("openai");
+  const [name, setName] = useState("");
+  const [key, setKey] = useState("");
+  const [days, setDays] = useState(90);
+  const help = KEY_HELP[provider];
+  const connect = useMutation({
+    mutationFn: () =>
+      api<Integration>("/api/v1/integrations", {
+        method: "POST",
+        body: {
+          provider,
+          name: name.trim() || (provider === "openai" ? "OpenAI" : "Anthropic"),
+          api_key: key.trim(),
+          backfill_days: days,
+        },
+      }),
+    onSuccess: () => {
+      setKey("");
+      refreshAll(qc);
+      onDone();
+    },
+    onError: () => setKey(""), // never keep a rejected key on screen
+  });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    connect.mutate();
+  };
+  const wrongPrefix = key.trim().length > 6 && !key.trim().startsWith(help.prefix);
+  return (
+    <form
+      onSubmit={submit}
+      className="flex flex-col gap-4 border border-line p-5"
+      autoComplete="off"
+    >
+      <div>
+        <h2 className="text-sm font-medium">Connect a provider</h2>
+        <p className="mt-1 text-sm text-muted">
+          Cairn reads usage, cost, projects or workspaces, and API key names. It never sends prompts
+          and never changes anything in your provider account. Admin keys can do more than Cairn
+          uses, so create one only for Cairn and revoke it if you disconnect.
+        </p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Select
+          label="Provider"
+          value={provider}
+          onChange={(e) => setProvider(e.target.value as Provider)}
+        >
+          <option value="openai">OpenAI</option>
+          <option value="anthropic">Anthropic</option>
+        </Select>
+        <TextInput
+          label="Name"
+          placeholder={provider === "openai" ? "OpenAI" : "Anthropic"}
+          maxLength={120}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          hint="To tell several accounts of one provider apart."
+        />
+        <TextInput
+          label={help.label}
+          type="password"
+          required
+          minLength={8}
+          autoComplete="new-password"
+          spellCheck={false}
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          hint={
+            wrongPrefix
+              ? `Admin keys start with ${help.prefix}. A regular API key cannot read usage.`
+              : `Create one at ${help.where}. It is encrypted at rest and never shown again.`
+          }
+        />
+        <Select
+          label="History to import"
+          value={String(days)}
+          onChange={(e) => setDays(Number(e.target.value))}
+        >
+          <option value="30">Last 30 days</option>
+          <option value="90">Last 90 days</option>
+          <option value="180">Last 180 days</option>
+          <option value="365">Last 365 days</option>
+        </Select>
+      </div>
+      {provider === "anthropic" && (
+        <p className="text-xs text-muted">
+          Anthropic's cost API reports from January 1, 2026 and at most 364 days back, so older
+          history is not available.
+        </p>
+      )}
+      <ErrorNote error={connect.error} />
+      <div className="flex gap-2">
+        <Button type="submit" variant="primary" disabled={connect.isPending || !key.trim()}>
+          <KeyRound aria-hidden="true" className="size-4" />
+          {connect.isPending ? "Checking the key…" : "Check key and connect"}
+        </Button>
+        {onCancel && (
+          <Button variant="ghost" onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="text-sm">{children}</dd>
+    </div>
+  );
+}
+
+function formatDate(iso: string): string {
+  return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+function IntegrationPanel({
+  integration: i,
+  canWrite,
+}: {
+  integration: Integration;
+  canWrite: boolean;
+}) {
+  const qc = useQueryClient();
+  const [showRuns, setShowRuns] = useState(false);
+  const [rotating, setRotating] = useState(false);
+  const path = `/api/v1/integrations/${i.id}`;
+  const sync = useMutation({
+    mutationFn: () => api(`${path}/sync`, { method: "POST" }),
+    onSettled: () => refreshAll(qc),
+  });
+  const pause = useMutation({
+    mutationFn: (paused: boolean) => api(path, { method: "PATCH", body: { paused } }),
+    onSettled: () => refreshAll(qc),
+  });
+  const remove = useMutation({
+    mutationFn: () => api(path, { method: "DELETE" }),
+    onSettled: () => refreshAll(qc),
+  });
+  const r = i.reconciliation;
+  const label = `${i.provider_name} · ${i.name}`;
+
+  return (
+    <Section
+      className="border-t border-line pt-5"
+      title={
+        <span className="flex flex-wrap items-center gap-3">
+          <span className="text-base">{label}</span>
+          <StatusChip status={i.health} />
+        </span>
+      }
+      aside={
+        canWrite && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              onClick={() => sync.mutate()}
+              disabled={sync.isPending || i.status === "paused"}
+            >
+              <RefreshCw aria-hidden="true" className="size-3.5" /> Sync now
+            </Button>
+            <Button size="sm" onClick={() => setRotating((v) => !v)}>
+              Replace key
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => pause.mutate(i.status !== "paused")}
+              disabled={pause.isPending}
+            >
+              {i.status === "paused" ? "Resume" : "Pause"}
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              disabled={remove.isPending}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `Disconnect ${label}? Its synced data is deleted from Cairn. Revoke the Admin key at the provider as well.`,
+                  )
+                )
+                  remove.mutate();
+              }}
+            >
+              Disconnect
+            </Button>
+          </div>
+        )
+      }
+    >
+      <ErrorNote error={sync.error ?? pause.error ?? remove.error} />
+      {i.health === "syncing" && (
+        <Banner kind="info">
+          The first sync is running. Importing history can take a few minutes; this page updates by
+          itself.
+        </Banner>
+      )}
+      {i.health === "failing" && i.last_error && (
+        <div role="alert" className="border-l-2 border-critical bg-critical/10 px-3 py-2 text-sm">
+          {i.last_error}
+        </div>
+      )}
+      {i.held_out_rows > 0 && (
+        <Banner kind="stale">
+          {i.held_out_rows} rows from the last sync were not in USD. Cairn does not convert
+          currencies, so they are left out of every total.
+        </Banner>
+      )}
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+        <Fact label="Admin key">
+          <span className="font-mono">…{i.credential_hint}</span>
+        </Fact>
+        <Fact label="Last successful sync">
+          {i.last_success_at ? timeAgo(i.last_success_at) : "Not yet"}
+        </Fact>
+        <Fact label="Data through">
+          {i.data_through ? formatDate(i.data_through) : "—"}
+          {i.provider_refreshed_at && (
+            <span className="block text-xs text-muted">
+              Provider refreshed {timeAgo(i.provider_refreshed_at)}
+            </span>
+          )}
+        </Fact>
+        <Fact label="Spend, last 30 days">
+          <span className="num">{formatAmount(i.spend_30d)}</span>
+        </Fact>
+      </dl>
+      {r && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-y border-line py-2.5 text-sm">
+          <StatusChip
+            status={r.within_tolerance ? "good" : "warning"}
+            label={r.within_tolerance ? "Reconciled" : "Does not reconcile"}
+          />
+          <span className="text-muted">
+            {formatDate(r.window_start)} – {formatDate(r.window_end)}: provider reports{" "}
+            <span className="num text-fg">{formatAmount(r.provider_total)}</span>, Cairn has{" "}
+            <span className="num text-fg">{formatAmount(r.cairn_total)}</span>
+            {r.difference_pct !== null && <> ({r.difference_pct}% apart; tolerance 0.5%)</>}
+          </span>
+        </div>
+      )}
+      {rotating && canWrite && <RotateKey integration={i} onDone={() => setRotating(false)} />}
+      <div>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => setShowRuns((v) => !v)}
+          aria-expanded={showRuns}
+        >
+          {showRuns ? "Hide sync history" : "Show sync history"}
+        </Button>
+        {showRuns && <Runs integrationId={i.id} />}
+      </div>
+    </Section>
+  );
+}
+
+function RotateKey({ integration, onDone }: { integration: Integration; onDone: () => void }) {
+  const qc = useQueryClient();
+  const [key, setKey] = useState("");
+  const rotate = useMutation({
+    mutationFn: () =>
+      api(`/api/v1/integrations/${integration.id}/credential`, {
+        method: "PUT",
+        body: { api_key: key.trim() },
+      }),
+    onSuccess: () => {
+      setKey("");
+      refreshAll(qc);
+      onDone();
+    },
+    onError: () => setKey(""),
+  });
+  return (
+    <form
+      autoComplete="off"
+      onSubmit={(e) => {
+        e.preventDefault();
+        rotate.mutate();
+      }}
+      className="flex flex-col gap-3 border border-line p-4"
+    >
+      <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+        <TextInput
+          label={`New ${KEY_HELP[integration.provider].label}`}
+          type="password"
+          required
+          minLength={8}
+          autoComplete="new-password"
+          spellCheck={false}
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          hint="The new key is checked with the provider before it replaces the old one."
+        />
+        <Button type="submit" variant="primary" disabled={rotate.isPending || !key.trim()}>
+          {rotate.isPending ? "Checking…" : "Replace key"}
+        </Button>
+      </div>
+      <ErrorNote error={rotate.error} />
+    </form>
+  );
+}
+
+const RUN_STATUS = { running: "syncing", succeeded: "healthy", failed: "failing" } as const;
+const RUN_LABEL = { running: "Running", succeeded: "Succeeded", failed: "Failed" } as const;
+
+function Runs({ integrationId }: { integrationId: string }) {
+  const runs = useQuery({
+    queryKey: ["integration-runs", integrationId],
+    queryFn: () => api<SyncRun[]>(`/api/v1/integrations/${integrationId}/runs`),
+  });
+  if (runs.isPending) return <Loading />;
+  if (runs.error) return <ErrorNote error={runs.error} />;
+  if (!runs.data.length) return <p className="py-2 text-sm text-muted">No syncs yet.</p>;
+  return (
+    <Table head={["Started", "Trigger", "Result", "Window", "Rows", "Provider", "Cairn"]}>
+      {runs.data.map((run) => (
+        <tr key={run.id}>
+          <td className={`${cell} text-xs text-muted`}>{timeAgo(run.created_at)}</td>
+          <td className={cell}>{run.trigger}</td>
+          <td className={cell}>
+            <StatusChip status={RUN_STATUS[run.status]} label={RUN_LABEL[run.status]} />
+            {run.error_message && (
+              <p className="mt-1 max-w-xs text-xs text-muted">{run.error_message}</p>
+            )}
+          </td>
+          <td className={`${cell} font-mono text-xs text-muted`}>
+            {run.window_start} – {run.window_end}
+          </td>
+          <td className={`${cell} num text-right`}>{run.fact_rows.toLocaleString("en-US")}</td>
+          <td className={`${cell} num text-right`}>
+            {run.provider_total ? formatAmount(run.provider_total) : "—"}
+          </td>
+          <td className={`${cell} num text-right`}>
+            {run.cairn_total ? formatAmount(run.cairn_total) : "—"}
+          </td>
+        </tr>
+      ))}
+    </Table>
+  );
+}
+
+const KIND_LABEL: Record<EntityKind, string> = {
+  project: "Project",
+  workspace: "Workspace",
+  api_key: "API key",
+};
+
+function Attribution({ canWrite }: { canWrite: boolean }) {
+  const qc = useQueryClient();
+  const entities = useQuery({
+    queryKey: ["external-entities"],
+    queryFn: () => api<ExternalEntity[]>("/api/v1/external-entities"),
+  });
+  const rules = useQuery({
+    queryKey: ["attribution-rules"],
+    queryFn: () => api<AttributionRule[]>("/api/v1/attribution-rules"),
+  });
+  const projects = useQuery({
+    queryKey: ["projects"],
+    queryFn: () => api<Project[]>("/api/v1/projects"),
+  });
+  const map = useMutation({
+    mutationFn: async ({ entity, projectId }: { entity: ExternalEntity; projectId: string }) => {
+      if (projectId)
+        return api("/api/v1/attribution-rules", {
+          method: "POST",
+          body: { entity_kind: entity.kind, entity_id: entity.id, project_id: projectId },
+        });
+      const rule = rules.data?.find((r) => r.match_type === "entity" && r.entity_id === entity.id);
+      if (rule) await api(`/api/v1/attribution-rules/${rule.id}`, { method: "DELETE" });
+      return undefined;
+    },
+    onSettled: () => refreshAll(qc),
+  });
+  const removeRule = useMutation({
+    mutationFn: (id: string) => api(`/api/v1/attribution-rules/${id}`, { method: "DELETE" }),
+    onSettled: () => refreshAll(qc),
+  });
+  const scoped = (entities.data ?? []).filter((e) => e.kind !== "api_key");
+  const keys = (entities.data ?? []).filter((e) => e.kind === "api_key");
+  const nameRules = (rules.data ?? []).filter((r) => r.match_type === "name_contains");
+  const activeProjects = (projects.data ?? []).filter((p) => p.status === "active");
+
+  const rows = (list: ExternalEntity[]) =>
+    list.map((e) => {
+      const direct = rules.data?.some((r) => r.match_type === "entity" && r.entity_id === e.id);
+      return (
+        <tr key={e.id}>
+          <td className={cell}>
+            <div className="flex flex-wrap items-center gap-2">
+              {e.name}
+              {e.hint && <span className="font-mono text-xs text-muted">…{e.hint}</span>}
+              {!e.discovered && (
+                <Chip title="Seen in usage data but not in the provider's list, for example a deleted key">
+                  Not listed
+                </Chip>
+              )}
+            </div>
+            <div className="text-xs text-muted">
+              {e.provider === "openai" ? "OpenAI" : "Anthropic"} · {KIND_LABEL[e.kind]}
+            </div>
+          </td>
+          <td className={`${cell} num text-right`}>{formatAmount(e.spend_30d)}</td>
+          <td className={cell}>
+            {canWrite ? (
+              <select
+                aria-label={`Cairn project for ${e.name}`}
+                className="h-8 w-full max-w-56 rounded-[2px] border border-line bg-surface px-2 text-sm"
+                value={direct ? (e.project_id ?? "") : ""}
+                disabled={map.isPending}
+                onChange={(ev) => map.mutate({ entity: e, projectId: ev.target.value })}
+              >
+                <option value="">
+                  {!direct && e.project_name ? `By rule: ${e.project_name}` : "Unattributed"}
+                </option>
+                {activeProjects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              (e.project_name ?? <span className="text-muted">Unattributed</span>)
+            )}
+          </td>
+        </tr>
+      );
+    });
+
+  return (
+    <Section
+      className="border-t border-line pt-6"
+      title={<span className="text-lg font-normal">Attribution</span>}
+    >
+      <p className="text-sm text-muted">
+        Map provider projects, workspaces and API keys to Cairn projects. A mapped API key wins over
+        its project or workspace. Changes apply to all synced history at once.
+      </p>
+      <ErrorNote error={entities.error ?? rules.error ?? map.error ?? removeRule.error} />
+      {canWrite && projects.isSuccess && activeProjects.length === 0 && (
+        <Banner kind="info">
+          Create projects under Settings → Directory first; then map spend to them here.
+        </Banner>
+      )}
+      {entities.isPending ? (
+        <Loading />
+      ) : !entities.data?.length ? (
+        <p className="text-sm text-muted">
+          Nothing discovered yet. It appears after the first sync.
+        </p>
+      ) : (
+        <>
+          {scoped.length > 0 && (
+            <Table head={["Project or workspace", "Spend, 30 days", "Cairn project"]}>
+              {rows(scoped)}
+            </Table>
+          )}
+          {keys.length > 0 && (
+            <Table head={["API key", "Spend, 30 days", "Cairn project"]}>{rows(keys)}</Table>
+          )}
+        </>
+      )}
+      <h3 className="mt-2 text-sm font-medium">Name rules</h3>
+      <p className="text-sm text-muted">
+        Catch projects, workspaces or keys by name, including ones created later. Direct mappings
+        above win over name rules.
+      </p>
+      {nameRules.length > 0 && (
+        <Table head={["Applies to", "Name contains", "Cairn project", ""]}>
+          {nameRules.map((r) => (
+            <tr key={r.id}>
+              <td className={cell}>{KIND_LABEL[r.entity_kind]}s</td>
+              <td className={`${cell} font-mono text-xs`}>{r.pattern}</td>
+              <td className={cell}>{r.project_name}</td>
+              <td className={`${cell} text-right`}>
+                {canWrite && (
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    disabled={removeRule.isPending}
+                    onClick={() => removeRule.mutate(r.id)}
+                  >
+                    Delete
+                  </Button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </Table>
+      )}
+      {canWrite && activeProjects.length > 0 && <NameRuleForm projects={activeProjects} />}
+    </Section>
+  );
+}
+
+function NameRuleForm({ projects }: { projects: Project[] }) {
+  const qc = useQueryClient();
+  const [kind, setKind] = useState<EntityKind>("project");
+  const [pattern, setPattern] = useState("");
+  const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
+  const create = useMutation({
+    mutationFn: () =>
+      api("/api/v1/attribution-rules", {
+        method: "POST",
+        body: { entity_kind: kind, pattern: pattern.trim(), project_id: projectId },
+      }),
+    onSuccess: () => {
+      setPattern("");
+      refreshAll(qc);
+    },
+  });
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        create.mutate();
+      }}
+      className="flex flex-col gap-3"
+    >
+      <div className="grid gap-3 sm:grid-cols-[160px_1fr_1fr_auto] sm:items-end">
+        <Select
+          label="Applies to"
+          value={kind}
+          onChange={(e) => setKind(e.target.value as EntityKind)}
+        >
+          <option value="project">Projects</option>
+          <option value="workspace">Workspaces</option>
+          <option value="api_key">API keys</option>
+        </Select>
+        <TextInput
+          label="Name contains"
+          required
+          maxLength={200}
+          value={pattern}
+          onChange={(e) => setPattern(e.target.value)}
+          placeholder="support"
+        />
+        <Select
+          label="Cairn project"
+          value={projectId}
+          onChange={(e) => setProjectId(e.target.value)}
+        >
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </Select>
+        <Button type="submit" disabled={create.isPending || !pattern.trim()}>
+          Add rule
+        </Button>
+      </div>
+      <ErrorNote error={create.error} />
+    </form>
+  );
+}

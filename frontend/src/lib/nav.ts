@@ -33,15 +33,13 @@ export const NAV: NavItem[] = [
     to: "/app/graph",
     label: "Asset Graph",
     icon: Network,
-    question: "How do providers, models, apps, teams and people connect?",
-    phase: 5,
+    question: "How does spend flow from providers through keys and models to projects?",
   },
   {
     to: "/app/visibility",
     label: "Visibility",
     icon: Boxes,
     question: "Which AI tools, models and keys are in use?",
-    phase: 5,
     section: "workspaces",
   },
   {
@@ -89,7 +87,6 @@ export const NAV: NavItem[] = [
     label: "Integrations",
     icon: Cable,
     question: "Which providers are connected, and is their data fresh?",
-    phase: 5,
   },
   {
     to: "/app/settings",

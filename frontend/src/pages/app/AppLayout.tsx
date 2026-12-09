@@ -9,7 +9,8 @@ import {
   Search,
   Sun,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { NavLink, Navigate, Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
 import { CommandPalette, type Command } from "../../components/CommandPalette.tsx";
 import { DateRangePicker } from "../../components/DateRangePicker.tsx";
@@ -17,12 +18,14 @@ import { Logomark } from "../../components/Logo.tsx";
 import { Popover } from "../../components/Popover.tsx";
 import { Banner, ErrorNote, Loading } from "../../components/states.tsx";
 import { Button } from "../../components/ui.tsx";
-import { ROLE_LABELS, type Person } from "../../lib/api.ts";
+import { StatusChip } from "../../components/chips.tsx";
+import { ROLE_LABELS, api, type Health, type Integration, type Person } from "../../lib/api.ts";
 import { rangeSearch } from "../../lib/dateRange.ts";
 import { NAV } from "../../lib/nav.ts";
 import { can } from "../../lib/permissions.ts";
 import { useSession } from "../../lib/sessionContext.ts";
 import { getTheme, saveTheme, type Theme } from "../../lib/theme.ts";
+import { timeAgo } from "../../lib/time.ts";
 import { useOpenDemo } from "../../lib/useOpenDemo.ts";
 
 const RAIL_KEY = "cairn.railCollapsed";
@@ -34,7 +37,10 @@ export function AppLayout() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [theme, setTheme] = useState<Theme>(getTheme);
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(RAIL_KEY) === "1");
+  const [railPref, setCollapsed] = useState(() => localStorage.getItem(RAIL_KEY) === "1");
+  // Phones always get the icon rail, so the page keeps its width.
+  const narrow = useNarrow();
+  const collapsed = railPref || narrow;
   const [paletteOpen, setPaletteOpen] = useState(false);
   const openDemo = useOpenDemo();
 
@@ -221,6 +227,7 @@ export function AppLayout() {
         </nav>
         <button
           type="button"
+          hidden={narrow}
           onClick={() => {
             setCollapsed((c) => {
               localStorage.setItem(RAIL_KEY, c ? "0" : "1");
@@ -329,7 +336,11 @@ export function AppLayout() {
           </Banner>
         )}
 
-        <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-6 py-6 outline-none lg:px-8">
+        <main
+          id="main"
+          tabIndex={-1}
+          className="min-w-0 flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8"
+        >
           {/* key: remount pages when the organization changes so no state carries across tenants */}
           <Outlet key={org.org_id} />
         </main>
@@ -347,17 +358,53 @@ export function AppLayout() {
   );
 }
 
+const NARROW = "(max-width: 767px)";
+function useNarrow(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      if (typeof window.matchMedia !== "function") return () => {};
+      const mq = window.matchMedia(NARROW);
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    },
+    () => typeof window.matchMedia === "function" && window.matchMedia(NARROW).matches,
+    () => false,
+  );
+}
+
+const WORST: Health[] = ["failing", "stale", "syncing", "healthy", "paused"];
+
+/** Freshness of the connected providers at a glance: the worst state wins. */
 function FreshnessPill({ isDemo, onOpen }: { isDemo: boolean; onOpen: () => void }) {
+  const session = useSession();
+  const canRead = can(session.currentOrg?.role, "integrations:read");
+  const integrations = useQuery({
+    queryKey: ["integrations"],
+    queryFn: () => api<Integration[]>("/api/v1/integrations"),
+    enabled: !isDemo && canRead,
+    staleTime: 60_000,
+  });
+  if (!isDemo && (!canRead || !integrations.data)) return null;
+  const list = integrations.data ?? [];
+  const worst = WORST.find((h) => list.some((i) => i.health === h));
+  const synced = list
+    .map((i) => i.last_success_at)
+    .filter((t): t is string => t !== null)
+    .sort()[0];
   return (
     <Button size="sm" variant="ghost" onClick={onOpen} title="Data freshness. Opens Integrations.">
       {isDemo ? (
         <>
           <FlaskConical aria-hidden="true" className="size-3.5 text-warning" /> Demo data
         </>
-      ) : (
+      ) : !worst ? (
         <>
           <CircleDot aria-hidden="true" className="size-3.5 text-muted" /> No integrations yet
         </>
+      ) : worst === "healthy" && synced ? (
+        <StatusChip status="healthy" label={`Synced ${timeAgo(synced)}`} />
+      ) : (
+        <StatusChip status={worst} />
       )}
     </Button>
   );

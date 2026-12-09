@@ -35,6 +35,11 @@ TENANT_GET_ENDPOINTS = [
     "/api/v1/projects",
     "/api/v1/audit-logs",
     "/api/v1/overview",
+    "/api/v1/inventory",
+    "/api/v1/asset-graph",
+    "/api/v1/integrations",
+    "/api/v1/external-entities",
+    "/api/v1/attribution-rules",
 ]
 
 

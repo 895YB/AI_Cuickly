@@ -3,7 +3,7 @@
 > *Know what every AI dollar buys.* One attributed, explainable USD ledger of spend across AI providers, models, seats and teams.
 > "Cairn" is a working codename (see `docs/phase-1/01-product-strategy.md` §9).
 
-**Status:** Phases 1–4 are on `main`. Phase 4 (design system, app shell, Overview on demo data, marketing homepage) is complete and awaiting sign-off; Phase 5 (real OpenAI and Anthropic data) is next.
+**Status:** Phases 1–5 are on `main`. Phase 5 (OpenAI and Anthropic connectors, measured spend, Visibility, Asset Graph) is built and tested against provider-shaped fakes; its gate needs a check against real accounts before sign-off.
 
 ## Build progress
 
@@ -14,15 +14,17 @@ Cairn is built in 13 phases. Each one ends with tests and an approval gate (`doc
 | 1. Planning | Strategy, requirements, architecture, data model, API, design, roadmap (`docs/phase-1/`) | ✅ Approved |
 | 2. Setup | Monorepo, Docker Compose, Alembic, CI, health checks | ✅ Approved |
 | 3. Auth & orgs | Sign-in, organizations, roles, directory, row-level security, audit log | ✅ Approved |
-| 4. Design system & dashboard | Tokens, themes, components, chart kit, app shell, ⌘K, Overview on demo data, marketing homepage | 🟡 On `main`, awaiting approval |
-| 5. Visibility + ingestion | Connector framework, OpenAI + Anthropic connectors tested on real accounts | Next |
+| 4. Design system & dashboard | Tokens, themes, components, chart kit, app shell, ⌘K, Overview on demo data, marketing homepage | ✅ Approved |
+| 5. Visibility + ingestion | Credential vault, OpenAI + Anthropic connectors, scheduled syncs, reconciliation, attribution rules, Visibility, Asset Graph, Integration Health | 🟡 On `main`, awaiting real-account check |
 | 6–10 | Adoption, Cost, ROI, Control, Optimization | Not started |
 | 11–13 | More integrations, testing and security hardening, production | Not started |
 
-**Phase 4 gate results:** component gallery at `/design`; homepage Lighthouse mobile 98 / 100 / 100 / 100
-(performance / accessibility / best practices / SEO), desktop 100 across the board. Two budgets are missed and
-recorded in `docs/adr/0004-design-system.md`: mobile LCP 2.2 s (target 2.0 s) and homepage JS 105.8 KB gzip (target 90 KB).
-No integration is live yet; every figure in the app today comes from the clearly labelled demo workspace.
+**Phase 5 gate:** real data must reconcile with provider-reported totals within ±0.5%. Every sync measures this and the
+Integrations page shows it; in tests (provider-shaped fakes) the difference is 0.000%. Confirming it on real OpenAI and
+Anthropic accounts is the remaining step (`docs/integrations.md`). Decisions and deferrals: `docs/adr/0005-connectors-and-measured-spend.md`.
+
+**Phase 4 gate results:** homepage Lighthouse mobile 98 / 100 / 100 / 100, desktop 100 across the board; mobile LCP 2.2 s
+(target 2.0 s) and homepage JS 105.8 KB gzip (target 90 KB) are recorded in `docs/adr/0004-design-system.md`.
 
 ## Repository layout
 
@@ -34,17 +36,19 @@ backend/            FastAPI API, Celery worker, Alembic migrations (Python 3.11+
   app/tenancy/      organizations, members, invitations, roles and permissions
   app/directory/    departments, teams, people (CSV import), projects
   app/audit/        append-only audit log
-  app/insights/     Overview API, spend-change decomposition, deterministic demo data
+  app/insights/     Overview (demo and measured), inventory, Asset Graph, spend-change decomposition
+  app/integrations/ credential vault, OpenAI and Anthropic connectors, sync pipeline, scheduler tasks, attribution
   app/marketing/    "Book a demo" requests
-  app/worker/       Celery app and tasks
+  app/worker/       Celery app (beat schedules provider syncs)
   alembic/          database migrations
   tests/            pytest suite (unit + PostgreSQL integration)
 frontend/           React 19 + TypeScript + Vite 7 + Tailwind CSS 4 + React Router + TanStack Query
   src/components/   primitives, states, chips, tabs, popover, date range picker, command palette
   src/charts/       chart kit: stacked columns, waterfall, stat tile, meter, sparkline (each with a table view)
-  src/pages/        homepage (pre-rendered), app shell, Overview, settings, design gallery
+  src/pages/        homepage (pre-rendered), app shell, Overview, Integrations, Visibility, Asset Graph, settings
 docs/phase-1/       product strategy, requirements, architecture, data model, API spec, design, roadmap
-docs/adr/           architecture decision records (0003: auth and tenancy; 0004: design system)
+docs/adr/           architecture decision records (0003: auth and tenancy; 0004: design system; 0005: connectors)
+docs/integrations.md  connecting OpenAI and Anthropic, and checking the numbers
 docker-compose.yml  local stack: postgres, redis, migrate, api, worker, beat, web
 .github/workflows/  CI: backend, frontend, docker build
 ```
@@ -54,9 +58,18 @@ docker-compose.yml  local stack: postgres, redis, migrate, api, worker, beat, we
 Requires Docker Desktop.
 
 ```bash
-cp .env.example .env          # then change POSTGRES_PASSWORD
+cp .env.example .env          # then change POSTGRES_PASSWORD and set CREDENTIALS_MASTER_KEY (below)
 docker compose up --build
 ```
+
+`CREDENTIALS_MASTER_KEY` encrypts provider keys. Generate one per environment and keep it out of git:
+
+```bash
+python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"
+```
+
+Without it the app runs, but connecting a provider returns 503. Losing it makes stored provider keys unreadable
+(reconnect them); it is required in staging and production.
 
 | URL | What |
 |---|---|
@@ -100,6 +113,17 @@ A new organization has no data, and Cairn never invents numbers for it: the Over
 **demo workspace**. That is a separate organization (`is_demo`), created per user by `POST /api/v1/orgs/demo`, whose
 figures come from a deterministic generator (`backend/app/insights/demo_data.py`). Every demo figure carries a
 `DEMO` chip, and the app shows a striped *Demo data* banner.
+
+## Integrations
+
+Owners and admins connect **OpenAI** and **Anthropic** on the Integrations page with an Admin key (finance can view;
+other roles cannot). The key is validated with the provider, encrypted with a per-organization data key, and never shown
+again. The worker syncs each integration about hourly (`cairn.sync_due` every 15 minutes picks the due ones) and
+re-reads the last 3 days; **Sync now** queues one immediately. Each sync records whether Cairn's total matches the
+provider's within ±0.5%. Map provider projects, workspaces and keys to Cairn projects under *Attribution*.
+The Overview, Visibility and Asset Graph then show measured spend. See `docs/integrations.md`.
+
+Amounts are USD only: rows reported in another currency are left out and counted, never converted.
 
 ## Homepage and production build
 

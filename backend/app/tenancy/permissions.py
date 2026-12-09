@@ -23,13 +23,17 @@ class Permission(StrEnum):
     DIRECTORY_READ = "directory:read"
     DIRECTORY_WRITE = "directory:write"
     AUDIT_READ = "audit:read"
+    INTEGRATIONS_READ = "integrations:read"
+    INTEGRATIONS_WRITE = "integrations:write"
 
 
 P = Permission
 ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
     Role.OWNER: frozenset(P),
     Role.ADMIN: frozenset(P),
-    Role.FINANCE: frozenset({P.ORG_READ, P.MEMBERS_READ, P.DIRECTORY_READ, P.AUDIT_READ}),
+    Role.FINANCE: frozenset(
+        {P.ORG_READ, P.MEMBERS_READ, P.DIRECTORY_READ, P.AUDIT_READ, P.INTEGRATIONS_READ}
+    ),
     # Team scoping (which teams a lead can see) arrives with spend data in Phase 6/7.
     Role.TEAM_LEAD: frozenset({P.ORG_READ, P.MEMBERS_READ, P.DIRECTORY_READ}),
     Role.VIEWER: frozenset({P.ORG_READ, P.DIRECTORY_READ}),
@@ -38,7 +42,8 @@ ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
 ROLE_DESCRIPTIONS: dict[Role, str] = {
     Role.OWNER: "Full control, including managing owners.",
     Role.ADMIN: "Full control except granting or removing the owner role.",
-    Role.FINANCE: "Read access to the organization, members, directory and audit log.",
+    Role.FINANCE: "Read access to the organization, members, directory, audit log and "
+    "integration health (never credentials).",
     Role.TEAM_LEAD: "Read access to the organization, members and directory.",
     Role.VIEWER: "Read access to the organization and directory.",
 }

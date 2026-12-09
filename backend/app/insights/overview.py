@@ -82,7 +82,7 @@ class IntegrationStatus(BaseModel):
 
 
 class OverviewOut(BaseModel):
-    evidence: str  # demo | none (measured arrives with connectors)
+    evidence: str  # demo | measured | none
     currency: str = "USD"
     start: date
     end: date

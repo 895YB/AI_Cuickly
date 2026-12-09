@@ -54,7 +54,7 @@ export function Overview() {
       ) : query.isError && !data ? (
         <ErrorNote error={query.error} onRetry={() => void query.refetch()} />
       ) : data && data.evidence === "none" ? (
-        <NoData />
+        <NoData data={data} />
       ) : data ? (
         <>
           {query.isError && <ErrorNote error={query.error} onRetry={() => void query.refetch()} />}
@@ -69,33 +69,48 @@ export function Overview() {
   );
 }
 
-function NoData() {
+function NoData({ data }: { data: OverviewData }) {
   const openDemo = useOpenDemo();
+  if (data.integrations.length) {
+    const failing = data.integrations.some((i) => i.status === "failing");
+    return (
+      <Empty
+        title={failing ? "The first sync did not finish" : "The first sync is running"}
+        action={
+          <Link
+            to="/app/integrations"
+            className="inline-flex h-9 items-center px-3 text-sm text-accent-text underline-offset-4 hover:underline"
+          >
+            {failing ? "See what went wrong" : "View sync status"}
+          </Link>
+        }
+      >
+        {failing
+          ? data.alerts[0]?.detail
+          : "Cairn is importing usage and cost history from your provider. Spend appears here when it finishes, usually within a few minutes."}
+      </Empty>
+    );
+  }
   return (
     <>
       <Empty
         title="No spend data yet"
         action={
           <div className="flex flex-wrap justify-center gap-2">
-            <Button
-              variant="primary"
-              onClick={() => openDemo.mutate()}
-              disabled={openDemo.isPending}
-            >
-              Explore the demo workspace
-            </Button>
             <Link
               to="/app/integrations"
-              className="inline-flex h-9 items-center px-3 text-sm text-accent-text underline-offset-4 hover:underline"
+              className="inline-flex h-9 items-center rounded-[2px] bg-accent px-3 text-sm font-medium text-on-accent hover:brightness-95"
             >
-              About integrations
+              Connect a provider
             </Link>
+            <Button onClick={() => openDemo.mutate()} disabled={openDemo.isPending}>
+              Explore the demo workspace
+            </Button>
           </div>
         }
       >
-        Cairn shows measured spend once a provider is connected. Read-only connectors for OpenAI and
-        Anthropic arrive in the next phase. Until then, the demo workspace shows the Overview with
-        invented, clearly labelled data.
+        Cairn shows measured spend once OpenAI or Anthropic is connected. Until then, the demo
+        workspace shows the Overview with invented, clearly labelled data.
       </Empty>
       <ErrorNote error={openDemo.error} />
     </>
@@ -337,7 +352,7 @@ function OverviewBody({
                 <tr key={m.name}>
                   <td className={cell}>{m.name}</td>
                   <td className={`${cell} num text-right`}>{formatAmount(m.current)}</td>
-                  <td className={`${cell} num text-right`}>
+                  <td className={`${cell} num text-right whitespace-nowrap`}>
                     {formatAmount(centsToAmount(c - p), { signed: true })}
                     <span className="ml-2 text-xs text-muted">
                       {formatPercent(percentChange(c, p), { signed: true })}

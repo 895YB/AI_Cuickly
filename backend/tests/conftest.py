@@ -9,6 +9,8 @@ os.environ["COOKIE_SECURE"] = "false"
 os.environ["FRONTEND_URL"] = "http://localhost:5173"
 os.environ["CORS_ORIGINS"] = "http://localhost:5173"
 os.environ.setdefault("LOG_LEVEL", "WARNING")
+# Test-only vault key (32 zero-indexed bytes); never used outside the test suite.
+os.environ["CREDENTIALS_MASTER_KEY"] = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
 
 import subprocess
 import sys

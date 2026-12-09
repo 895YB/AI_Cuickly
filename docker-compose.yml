@@ -61,6 +61,7 @@ services:
   worker:
     <<: *backend
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO"]
+    volumes: ["./backend/app:/app/app"]  # restart the worker to pick up code changes
     # The image's default health check probes HTTP :8000, which a worker doesn't serve.
     healthcheck:
       test: ["CMD-SHELL", "celery -A app.worker.celery_app inspect ping -d celery@$$HOSTNAME --timeout 5"]
@@ -74,6 +75,7 @@ services:
     <<: *backend
     command:
       ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+    volumes: ["./backend/app:/app/app"]
     healthcheck:
       disable: true
     depends_on:

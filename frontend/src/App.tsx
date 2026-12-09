@@ -52,16 +52,17 @@ const AuditLog = lazy(() =>
   import("./pages/app/AuditLog.tsx").then((m) => ({ default: m.AuditLog })),
 );
 
-const WORKSPACES = [
-  "graph",
-  "visibility",
-  "adoption",
-  "cost",
-  "roi",
-  "control",
-  "optimization",
-  "integrations",
-];
+const Integrations = lazy(() =>
+  import("./pages/app/Integrations.tsx").then((m) => ({ default: m.Integrations })),
+);
+const Visibility = lazy(() =>
+  import("./pages/app/Visibility.tsx").then((m) => ({ default: m.Visibility })),
+);
+const AssetGraph = lazy(() =>
+  import("./pages/app/AssetGraph.tsx").then((m) => ({ default: m.AssetGraph })),
+);
+
+const WORKSPACES = ["adoption", "cost", "roi", "control", "optimization"];
 
 function Fallback() {
   return <div className="min-h-screen bg-page" aria-busy="true" />;
@@ -99,6 +100,9 @@ export function App() {
             <Route path="/app" element={<AppLayout />}>
               <Route index element={<AppHome />} />
               <Route path="overview" element={<Overview />} />
+              <Route path="integrations" element={<Integrations />} />
+              <Route path="visibility" element={<Visibility />} />
+              <Route path="graph" element={<AssetGraph />} />
               {WORKSPACES.map((w) => (
                 <Route key={w} path={w} element={<Workspace path={`/app/${w}`} />} />
               ))}

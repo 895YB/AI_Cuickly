@@ -3,7 +3,6 @@ import { AlertTriangle, Clock, FlaskConical, Info, RotateCw } from "lucide-react
 import type { ReactNode } from "react";
 import { ApiError } from "../lib/api.ts";
 import { errorMessage } from "../lib/errors.ts";
-import { Button } from "./ui.tsx";
 
 export function Loading({ label = "Loading…" }: { label?: string }) {
   return (
@@ -33,9 +32,15 @@ export function ErrorNote({ error, onRetry }: { error: unknown; onRetry?: () => 
         {traceId && <span className="ml-2 font-mono text-xs text-muted">Trace {traceId}</span>}
       </span>
       {onRetry && (
-        <Button size="sm" variant="ghost" onClick={onRetry}>
+        // A plain button, not ui.tsx's Button: ui.tsx re-exports this module, and importing
+        // back from it would create an import cycle that splits across chunks.
+        <button
+          type="button"
+          onClick={onRetry}
+          className="inline-flex h-8 items-center gap-2 rounded-[2px] px-2.5 text-[0.8125rem] whitespace-nowrap text-muted transition-colors duration-[120ms] hover:bg-hover hover:text-fg"
+        >
           <RotateCw aria-hidden="true" className="size-3.5" /> Retry
-        </Button>
+        </button>
       )}
     </div>
   );

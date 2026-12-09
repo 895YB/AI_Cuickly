@@ -189,7 +189,129 @@ export type Overview = {
   alerts: { severity: "warning" | "serious" | "critical"; title: string; detail: string }[];
   integrations: {
     provider: string;
-    status: "healthy" | "stale" | "failing";
+    status: Health;
     last_synced_at: string;
   }[];
+};
+
+export type Health = "syncing" | "healthy" | "stale" | "failing" | "paused";
+export type Provider = "openai" | "anthropic";
+
+export type Reconciliation = {
+  window_start: string;
+  window_end: string;
+  provider_total: string;
+  cairn_total: string;
+  difference_pct: string | null;
+  within_tolerance: boolean;
+};
+export type Integration = {
+  id: string;
+  provider: Provider;
+  provider_name: string;
+  name: string;
+  status: "active" | "paused";
+  health: Health;
+  credential_hint: string;
+  sync_from: string;
+  data_through: string | null;
+  last_attempt_at: string | null;
+  last_success_at: string | null;
+  last_error: string | null;
+  provider_refreshed_at: string | null;
+  created_at: string;
+  reconciliation: Reconciliation | null;
+  spend_30d: string;
+  held_out_rows: number;
+};
+export type SyncRun = {
+  id: string;
+  trigger: "initial" | "schedule" | "manual";
+  status: "running" | "succeeded" | "failed";
+  window_start: string;
+  window_end: string;
+  created_at: string;
+  finished_at: string | null;
+  raw_records: number;
+  fact_rows: number;
+  held_out_rows: number;
+  provider_total: string | null;
+  cairn_total: string | null;
+  error_class: string | null;
+  error_message: string | null;
+};
+export type EntityKind = "project" | "workspace" | "api_key";
+export type ExternalEntity = {
+  id: string;
+  integration_id: string;
+  provider: Provider;
+  kind: EntityKind;
+  external_id: string;
+  name: string;
+  parent_external_id: string | null;
+  status: string | null;
+  hint: string | null;
+  discovered: boolean;
+  last_seen_at: string;
+  spend_30d: string;
+  project_id: string | null;
+  project_name: string | null;
+};
+export type AttributionRule = {
+  id: string;
+  priority: number;
+  entity_kind: EntityKind;
+  match_type: "entity" | "name_contains";
+  entity_id: string | null;
+  entity_name: string | null;
+  pattern: string | null;
+  project_id: string;
+  project_name: string;
+  created_at: string;
+};
+export type Inventory = {
+  evidence: "measured" | "none";
+  currency: "USD";
+  start: string;
+  end: string;
+  models: {
+    provider: string;
+    model: string;
+    spend: string;
+    input_tokens: number;
+    output_tokens: number;
+    cache_tokens: number;
+    requests: number;
+    first_seen: string;
+    last_seen: string;
+  }[];
+  assets: {
+    id: string;
+    provider: string;
+    integration: string;
+    kind: EntityKind;
+    name: string;
+    external_id: string;
+    hint: string | null;
+    status: string | null;
+    discovered: boolean;
+    spend: string;
+    project: string | null;
+  }[];
+};
+export type GraphNode = {
+  id: string;
+  column: number;
+  label: string;
+  detail: string | null;
+  spend: string;
+};
+export type AssetGraph = {
+  evidence: "measured" | "none";
+  currency: "USD";
+  start: string;
+  end: string;
+  total: string;
+  nodes: GraphNode[];
+  edges: { source: string; target: string; spend: string }[];
 };

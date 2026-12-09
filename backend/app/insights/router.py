@@ -4,34 +4,50 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.auth.deps import DB
-from app.insights.overview import OverviewOut, demo_overview, empty_overview, utc_now
+from app.insights.inventory import GraphOut, InventoryOut, asset_graph, inventory
+from app.insights.measured import measured_overview
+from app.insights.overview import OverviewOut, demo_overview, utc_now
 from app.tenancy.deps import OrgContext, require
 from app.tenancy.models import Organization
 from app.tenancy.permissions import Permission
 
 router = APIRouter(prefix="/api/v1", tags=["insights"])
 MAX_RANGE_DAYS = 366
+Reader = Annotated[OrgContext, Depends(require(Permission.ORG_READ))]
+Start = Annotated[date, Query(description="First day, inclusive (UTC)")]
+End = Annotated[date, Query(description="Last day, inclusive (UTC)")]
 
 
-@router.get("/overview", response_model=OverviewOut)
-async def overview(
-    ctx: Annotated[OrgContext, Depends(require(Permission.ORG_READ))],
-    db: DB,
-    start: Annotated[date, Query(description="First day, inclusive (UTC)")],
-    end: Annotated[date, Query(description="Last day, inclusive (UTC)")],
-) -> OverviewOut:
-    now = utc_now()
-    today = now.date()
+def checked_range(start: date, end: date, today: date) -> tuple[date, date]:
     if end < start:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "end must be on or after start.")
     if (end - start).days + 1 > MAX_RANGE_DAYS:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The range can be at most 366 days.")
     if start > today:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The range starts in the future.")
-    end = min(end, today)
+    return start, min(end, today)
+
+
+@router.get("/overview", response_model=OverviewOut)
+async def overview(ctx: Reader, db: DB, start: Start, end: End) -> OverviewOut:
+    now = utc_now()
+    today = now.date()
+    start, end = checked_range(start, end, today)
     org = await db.get_one(Organization, ctx.org_id)
     if not org.is_demo:
-        return empty_overview(start, end)
+        return await measured_overview(db, ctx.org_id, start, end, today, now)
     if start < today - timedelta(days=730):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Demo data covers the last two years.")
     return demo_overview(str(org.id), start, end, today, now)
+
+
+@router.get("/inventory", response_model=InventoryOut)
+async def get_inventory(ctx: Reader, db: DB, start: Start, end: End) -> InventoryOut:
+    start, end = checked_range(start, end, utc_now().date())
+    return await inventory(db, ctx.org_id, start, end)
+
+
+@router.get("/asset-graph", response_model=GraphOut)
+async def get_asset_graph(ctx: Reader, db: DB, start: Start, end: End) -> GraphOut:
+    start, end = checked_range(start, end, utc_now().date())
+    return await asset_graph(db, ctx.org_id, start, end)

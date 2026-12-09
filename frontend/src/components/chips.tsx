@@ -1,5 +1,13 @@
 /** Evidence and status chips. Status always pairs color with an icon and a word. */
-import { AlertOctagon, AlertTriangle, CheckCircle2, Clock, XCircle } from "lucide-react";
+import {
+  AlertOctagon,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  PauseCircle,
+  RefreshCw,
+  XCircle,
+} from "lucide-react";
 import type { ReactNode } from "react";
 
 export function Chip({
@@ -39,7 +47,16 @@ export function EvidenceChip({ evidence, method }: { evidence: Evidence; method?
   );
 }
 
-export type Status = "good" | "warning" | "serious" | "critical" | "healthy" | "stale" | "failing";
+export type Status =
+  | "good"
+  | "warning"
+  | "serious"
+  | "critical"
+  | "healthy"
+  | "stale"
+  | "failing"
+  | "syncing"
+  | "paused";
 
 const STATUS = {
   good: { icon: CheckCircle2, color: "text-good", label: "Good" },
@@ -49,6 +66,8 @@ const STATUS = {
   serious: { icon: AlertOctagon, color: "text-serious", label: "Serious" },
   critical: { icon: XCircle, color: "text-critical", label: "Critical" },
   failing: { icon: XCircle, color: "text-critical", label: "Failing" },
+  syncing: { icon: RefreshCw, color: "text-muted", label: "Syncing" },
+  paused: { icon: PauseCircle, color: "text-muted", label: "Paused" },
 } as const;
 
 export function StatusChip({ status, label }: { status: Status; label?: string }) {
