@@ -1,6 +1,6 @@
 # ADR 0012: Testing and security hardening (Phase 12)
 
-Status: proposed, 2026-12-10
+Status: accepted, 2026-12-10 (security contact for SECURITY.md pending)
 
 ## Context
 

@@ -3,7 +3,7 @@
 > *Know what every AI dollar buys.* One attributed, explainable USD ledger of spend across AI providers, models, seats and teams.
 > "Cairn" is a working codename (see `docs/phase-1/01-product-strategy.md` §9).
 
-**Status:** Phases 1–11 are on `main` and approved; Phase 12 (testing and security) is on `main` awaiting approval. Phase 11's live test of the Cursor connector against a real team is still pending. Phase 6 is approved; its check against a real GitHub organization with Copilot seats is still pending.
+**Status:** Phases 1–12 are on `main` and approved. Phase 12's security contact for `SECURITY.md` is still pending. Phase 11's live test of the Cursor connector against a real team is still pending. Phase 6 is approved; its check against a real GitHub organization with Copilot seats is still pending.
 
 ## Build progress
 
@@ -22,10 +22,10 @@ Cairn is built in 13 phases. Each one ends with tests and an approval gate (`doc
 | 9. Control | Budgets, AI app registry (approved / under review / not approved / retired), alert rules (which alerts fire and who is emailed), team leads limited to their teams' spend, role matrix, audit log | ✅ Approved |
 | 10. Optimization | Unused seats, duplicate tools, idle keys, cheaper model candidates and budget risk, each with formula, inputs and sources; accept / dismiss / realized (measured); price catalog entered by you; model comparison | ✅ Approved |
 | 11. More integrations | Cursor (seats, activity, on-demand spend), Azure OpenAI, AWS Bedrock, Google Vertex AI / Gemini billing, Google Workspace directory; per-provider docs; Available / Beta labels | ✅ Approved (Cursor live test pending; the other four are Beta until a real account is available) |
-| 12. Testing & security | Coverage floors in CI, Playwright end-to-end tests, k6 load test and baseline, security review fixes, rate and body limits, hash-pinned dependencies, dependency / secret / SAST / image scans in CI, threat model and pen-test brief | ⏳ Awaiting approval |
+| 12. Testing & security | Coverage floors in CI, Playwright end-to-end tests, k6 load test and baseline, security review fixes, rate and body limits, hash-pinned dependencies, dependency / secret / SAST / image scans in CI, threat model and pen-test brief | ✅ Approved (security contact pending; external pen test moved to Phase 13) |
 | 13 | Production | Not started |
 
-**Phase 12 gate (proposed in ADR 0012):** CI green on `main` with every job (coverage floors, end-to-end, k6 smoke,
+**Phase 12 gate (proposed in ADR 0012, approved; security contact pending):** CI green on `main` with every job (coverage floors, end-to-end, k6 smoke,
 pip-audit, npm audit, gitleaks, Semgrep, Trivy); no open HIGH/CRITICAL finding with a fix available; `docs/security/`
 reviewed and the `SECURITY.md` contact supplied; the external penetration test carried into Phase 13 as a launch blocker.
 Guides: `docs/testing.md`, `docs/security/`.
