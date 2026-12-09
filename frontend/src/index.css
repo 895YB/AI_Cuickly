@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+/* Seed design tokens from docs/phase-1/07-design-direction.md.
+   The full design system (fonts, type scale, components) is built in Phase 4. */
+@theme {
+  --color-graphite-950: #0b0d10;
+  --color-navy-900: #0f1522;
+  --color-navy-800: #16203a;
+  --color-graphite-700: #252a33;
+  --color-slate-400: #8a93a3;
+  --color-ink-100: #e9ecef;
+  --color-paper-50: #f6f3ec;
+  --color-paper-100: #ece7dc;
+  --color-paper-300: #d9d2c3;
+  --color-ink-900: #14161a;
+  --color-ink-600: #545a64;
+  --color-lime-400: #c8f25a;
+  --color-lime-700: #4a6600;
+  --color-status-good: #2fa36b;
+  --color-status-warning: #d9a21e;
+  --color-status-serious: #e0732e;
+  --color-status-critical: #e5484d;
+
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-graphite-950 font-sans text-ink-100 antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-lime-400);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
