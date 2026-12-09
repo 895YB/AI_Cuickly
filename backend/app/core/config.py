@@ -91,6 +91,15 @@ class Settings(BaseSettings):
     # Seconds each readiness dependency check may take before it counts as failed.
     readiness_timeout_s: float = 2.0
 
+    @field_validator("credentials_master_key", mode="before")
+    @classmethod
+    def _blank_key_is_unset(cls, value: object) -> object:
+        """`CREDENTIALS_MASTER_KEY=` (as in .env.example) means "not configured", not a
+        malformed key: the app starts, and connecting a provider says the vault is off."""
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:

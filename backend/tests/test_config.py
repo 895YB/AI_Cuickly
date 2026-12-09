@@ -58,3 +58,16 @@ def test_production_refuses_unsafe_settings(
         monkeypatch.setenv(k, v)
     with pytest.raises(ValueError, match=reason):
         Settings(_env_file=None)
+
+
+def test_a_blank_master_key_means_not_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    # .env.example ships CREDENTIALS_MASTER_KEY= ; a fresh checkout must still start.
+    monkeypatch.setenv("CREDENTIALS_MASTER_KEY", "")
+    assert Settings(_env_file=None).credentials_master_key is None
+
+
+def test_production_still_requires_the_master_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    for k, v in {**PRODUCTION, "CREDENTIALS_MASTER_KEY": " "}.items():
+        monkeypatch.setenv(k, v)
+    with pytest.raises(ValueError, match="CREDENTIALS_MASTER_KEY must be set"):
+        Settings(_env_file=None)
