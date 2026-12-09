@@ -1,25 +1,114 @@
-"""Async SQLAlchemy engine and session factory.
+"""Async SQLAlchemy engine, sessions and tenant context.
 
-Tenant isolation (row-level security via `SET LOCAL app.current_org`) is added in Phase 3;
-this module is the single place sessions are created so that hook has one home.
+Tenant isolation is enforced twice:
+1. In the application: every tenant query runs inside an organization context that was
+   checked against the caller's membership.
+2. In PostgreSQL: row-level security policies compare each row's org_id with the
+   transaction-local setting `app.current_org`. The API's database role cannot bypass them.
+
+The settings are applied with `set_config(..., is_local => true)` at the start of every
+transaction (SQLAlchemy `after_begin` event), so they never leak between pooled connections.
 """
 
+import uuid
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from functools import lru_cache
+from typing import Any, ClassVar
 
+from sqlalchemy import DateTime, MetaData, event, func, text
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
     async_sessionmaker,
     create_async_engine,
 )
-from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, SessionTransaction, mapped_column
 
 from app.core.config import get_settings
+
+NAMING_CONVENTION = {
+    "ix": "ix_%(column_0_label)s",
+    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
 
 
 class Base(DeclarativeBase):
     """Declarative base for all ORM models."""
+
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)
+    type_annotation_map: ClassVar[dict[Any, Any]] = {
+        dict[str, Any]: JSONB,
+        uuid.UUID: UUID(as_uuid=True),
+    }
+
+
+@event.listens_for(Base, "init", propagate=True)
+def _assign_id(target: Any, args: Any, kwargs: dict[str, Any]) -> None:
+    """Give new rows their UUID at construction (not at flush), so code such as audit logging
+    can reference a row's id before it is inserted."""
+    table = getattr(target, "__table__", None)
+    if table is not None and "id" in table.c and kwargs.get("id") is None:
+        if isinstance(table.c.id.type, UUID):
+            kwargs["id"] = uuid.uuid4()
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class TimestampMixin:
+    # Set in Python too, so the value is known without a database round trip.
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, server_default=func.now(), nullable=False
+    )
+
+
+CONTEXT_SQL = text(
+    "SELECT set_config('app.current_org', :org, true),"
+    " set_config('app.current_user', :usr, true),"
+    " set_config('app.invite_token_hash', :inv, true)"
+)
+
+
+def _context_params(session: Session) -> dict[str, str]:
+    org = session.info.get("org_id")
+    user = session.info.get("user_id")
+    return {
+        "org": str(org) if org else "",
+        "usr": str(user) if user else "",
+        "inv": session.info.get("invite_token_hash") or "",
+    }
+
+
+@event.listens_for(Session, "after_begin")
+def _apply_tenant_context(
+    session: Session, transaction: SessionTransaction, connection: Connection
+) -> None:
+    connection.execute(CONTEXT_SQL, _context_params(session))
+
+
+async def set_context(
+    db: AsyncSession,
+    *,
+    org_id: uuid.UUID | None = None,
+    user_id: uuid.UUID | None = None,
+    invite_token_hash: str | None = None,
+) -> None:
+    """Set tenant context for the current and all later transactions of this session."""
+    if org_id is not None:
+        db.info["org_id"] = org_id
+    if user_id is not None:
+        db.info["user_id"] = user_id
+    if invite_token_hash is not None:
+        db.info["invite_token_hash"] = invite_token_hash
+    if db.in_transaction():
+        await db.execute(CONTEXT_SQL, _context_params(db.sync_session))
 
 
 @lru_cache
@@ -39,6 +128,6 @@ def get_sessionmaker() -> async_sessionmaker[AsyncSession]:
 
 
 async def get_session() -> AsyncIterator[AsyncSession]:
-    """FastAPI dependency yielding a session per request."""
+    """FastAPI dependency yielding a session per request. Uncommitted work is rolled back."""
     async with get_sessionmaker()() as session:
         yield session

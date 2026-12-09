@@ -9,10 +9,31 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import health
-from app.core.config import get_settings
+from app.audit.router import router as audit_router
+from app.auth.router import router as auth_router
+from app.core.config import Settings, get_settings
+from app.core.errors import install_error_handlers, problem
 from app.core.logging import configure_logging, get_logger
+from app.directory.router import router as directory_router
+from app.tenancy.router import router as tenancy_router
 
 REQUEST_ID_HEADER = "X-Request-ID"
+UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def origin_allowed(request: Request, settings: Settings) -> bool:
+    """CSRF defence for cookie-authenticated requests: a state-changing request must come
+    from our own frontend (or the API's own origin). Browsers always send Origin on such
+    requests and a cross-site page cannot forge it."""
+    origin = request.headers.get("origin")
+    if origin is None:
+        referer = request.headers.get("referer", "")
+        parts = referer.split("/")
+        origin = "/".join(parts[:3]) if len(parts) >= 3 and referer.startswith("http") else None
+    if origin is None:
+        return False
+    own = f"{request.url.scheme}://{request.headers.get('host', '')}"
+    return origin.rstrip("/") in settings.allowed_origins or origin.rstrip("/") == own
 
 
 def create_app() -> FastAPI:
@@ -48,7 +69,14 @@ def create_app() -> FastAPI:
         structlog.contextvars.bind_contextvars(request_id=request_id)
         started = time.perf_counter()
         try:
-            response = await call_next(request)
+            if (
+                request.method in UNSAFE_METHODS
+                and request.url.path.startswith("/api/")
+                and not origin_allowed(request, settings)
+            ):
+                response: Response = problem(403, "Forbidden", "Cross-site request blocked.")
+            else:
+                response = await call_next(request)
         finally:
             structlog.contextvars.clear_contextvars()
         response.headers[REQUEST_ID_HEADER] = request_id
@@ -65,7 +93,12 @@ def create_app() -> FastAPI:
             )
         return response
 
+    install_error_handlers(app)
     app.include_router(health.router)
+    app.include_router(auth_router)
+    app.include_router(tenancy_router)
+    app.include_router(directory_router)
+    app.include_router(audit_router)
     return app
 
 
