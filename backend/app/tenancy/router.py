@@ -118,11 +118,49 @@ def _invitation_out(inv: Invitation) -> InvitationOut:
 
 @router.post("/orgs", response_model=OrgOut, status_code=status.HTTP_201_CREATED)
 async def create_org(body: OrgCreate, auth: CurrentAuth, db: DB, request: Request) -> OrgOut:
+    return await _create_org(db, auth, request, body.name.strip(), is_demo=False)
+
+
+DEMO_ORG_NAME = "Demo workspace"
+
+
+@router.post("/orgs/demo", response_model=OrgOut)
+async def create_demo_org(
+    auth: CurrentAuth, db: DB, request: Request, response: Response
+) -> OrgOut:
+    """Create (or return) the caller's demo organization. Its Overview shows invented,
+    clearly labelled data so the product can be explored before connecting a provider."""
+    existing = (
+        await db.execute(
+            select(Organization)
+            .join(Membership, Membership.org_id == Organization.id)
+            .where(
+                Membership.user_id == auth.user.id,
+                Membership.role == Role.OWNER,
+                Organization.is_demo.is_(True),
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        return OrgOut(
+            id=str(existing.id),
+            name=existing.name,
+            slug=existing.slug,
+            role=Role.OWNER,
+            is_demo=True,
+        )
+    response.status_code = status.HTTP_201_CREATED
+    return await _create_org(db, auth, request, DEMO_ORG_NAME, is_demo=True)
+
+
+async def _create_org(
+    db: DB, auth: CurrentAuth, request: Request, name: str, *, is_demo: bool
+) -> OrgOut:
     org_id = uuid.uuid4()
     # The new organization becomes the tenant context so RLS allows inserting its rows.
     await set_context(db, org_id=org_id)
     for _ in range(3):
-        org = Organization(id=org_id, name=body.name.strip(), slug=_slugify(body.name))
+        org = Organization(id=org_id, name=name, slug=_slugify(name), is_demo=is_demo)
         db.add(org)
         try:
             await db.flush()
@@ -139,7 +177,7 @@ async def create_org(body: OrgCreate, auth: CurrentAuth, db: DB, request: Reques
         action="org.created",
         target_type="organization",
         target_id=org_id,
-        after={"name": org.name},
+        after={"name": org.name, "is_demo": is_demo},
         request=request,
     )
     await db.commit()

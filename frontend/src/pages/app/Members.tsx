@@ -60,13 +60,13 @@ export function Members() {
               <tr key={m.id}>
                 <td className={cell}>
                   <div>{m.name ?? m.email}</div>
-                  {m.name && <div className="text-xs text-slate-400">{m.email}</div>}
+                  {m.name && <div className="text-xs text-muted">{m.email}</div>}
                 </td>
                 <td className={cell}>
                   {canWrite && !ownerLocked ? (
                     <select
                       aria-label={`Role for ${m.email}`}
-                      className="h-8 rounded-[2px] border border-graphite-700 bg-navy-900 px-2"
+                      className="h-8 rounded-[2px] border border-line bg-surface px-2"
                       value={m.role}
                       onChange={(e) =>
                         changeRole.mutate({ id: m.id, role: e.target.value as Role })
@@ -82,7 +82,7 @@ export function Members() {
                     ROLE_LABELS[m.role]
                   )}
                 </td>
-                <td className={`${cell} font-mono text-xs text-slate-400 tabular-nums`}>
+                <td className={`${cell} font-mono text-xs text-muted tabular-nums`}>
                   {m.created_at.slice(0, 10)}
                 </td>
                 <td className={`${cell} text-right`}>
@@ -141,7 +141,7 @@ function InviteForm({ myRole }: { myRole: Role | undefined }) {
     invite.mutate();
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 border border-graphite-700 p-4">
+    <form onSubmit={submit} className="flex flex-col gap-3 border border-line p-4">
       <div className="grid gap-3 sm:grid-cols-[1fr_180px_auto] sm:items-end">
         <TextInput
           label="Email"
@@ -164,7 +164,7 @@ function InviteForm({ myRole }: { myRole: Role | undefined }) {
       <ErrorNote error={invite.error} />
       {link && (
         <div className="text-sm">
-          <p className="text-slate-400">
+          <p className="text-muted">
             Email sending is not set up yet. Send this link to the invitee yourself; it works once
             and expires in 7 days.
           </p>
@@ -172,7 +172,7 @@ function InviteForm({ myRole }: { myRole: Role | undefined }) {
             <input
               readOnly
               aria-label="Invitation link"
-              className="h-9 flex-1 rounded-[2px] border border-graphite-700 bg-graphite-950 px-2 font-mono text-xs"
+              className="h-9 flex-1 rounded-[2px] border border-line bg-page px-2 font-mono text-xs"
               value={link}
             />
             <Button onClick={() => void navigator.clipboard?.writeText(link)}>Copy</Button>
@@ -194,7 +194,7 @@ function InvitationRow({ inv, canWrite }: { inv: Invitation; canWrite: boolean }
       <td className={cell}>{inv.email}</td>
       <td className={cell}>{ROLE_LABELS[inv.role]}</td>
       <td className={cell}>{inv.status}</td>
-      <td className={`${cell} font-mono text-xs text-slate-400 tabular-nums`}>
+      <td className={`${cell} font-mono text-xs text-muted tabular-nums`}>
         {inv.expires_at.slice(0, 10)}
       </td>
       <td className={`${cell} text-right`}>

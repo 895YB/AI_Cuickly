@@ -1,7 +1,10 @@
 @import "tailwindcss";
 
-/* Seed design tokens from docs/phase-1/07-design-direction.md.
-   The full design system (fonts, type scale, components) is built in Phase 4. */
+/* Cairn design tokens. Source of truth: docs/phase-1/07-design-direction.md §4 and
+   docs/adr/0004-design-system.md. Components use the semantic tokens (surface, fg, line…),
+   never the raw palette, so a subtree can switch theme with data-theme="paper" | "dark". */
+
+/* ---- Raw palette (use directly only in marketing art) ---- */
 @theme {
   --color-graphite-950: #0b0d10;
   --color-navy-900: #0f1522;
@@ -16,33 +19,217 @@
   --color-ink-600: #545a64;
   --color-lime-400: #c8f25a;
   --color-lime-700: #4a6600;
-  --color-status-good: #2fa36b;
-  --color-status-warning: #d9a21e;
-  --color-status-serious: #e0732e;
-  --color-status-critical: #e5484d;
 
-  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SFMono-Regular", Consolas, monospace;
   --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+
+  --ease-cairn: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --radius-chip: 2px;
+  --radius-panel: 6px;
+  --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+/* ---- Semantic tokens, resolved per theme ---- */
+@theme inline {
+  --color-page: var(--c-page);
+  --color-surface: var(--c-surface);
+  --color-raised: var(--c-raised);
+  --color-line: var(--c-line);
+  --color-fg: var(--c-fg);
+  --color-muted: var(--c-muted);
+  --color-accent: var(--c-accent);
+  --color-on-accent: var(--c-on-accent);
+  --color-accent-text: var(--c-accent-text);
+  --color-hover: var(--c-hover);
+  --color-good: var(--c-good);
+  --color-warning: var(--c-warning);
+  --color-serious: var(--c-serious);
+  --color-critical: var(--c-critical);
+  --color-series-1: var(--c-series-1);
+  --color-series-2: var(--c-series-2);
+  --color-series-3: var(--c-series-3);
+  --color-series-4: var(--c-series-4);
+  --color-series-5: var(--c-series-5);
+  --color-series-6: var(--c-series-6);
+  --color-grid: var(--c-grid);
+  --color-axis: var(--c-axis);
+
+  /* Phase 3 names, kept as aliases. */
+  --color-status-good: var(--c-good);
+  --color-status-warning: var(--c-warning);
+  --color-status-serious: var(--c-serious);
+  --color-status-critical: var(--c-critical);
+}
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --c-page: #0b0d10;
+  --c-surface: #0f1522;
+  --c-raised: #16203a;
+  --c-line: #252a33;
+  --c-fg: #e9ecef;
+  --c-muted: #8a93a3;
+  --c-accent: #c8f25a;
+  --c-on-accent: #0b0d10;
+  --c-accent-text: #c8f25a;
+  --c-hover: rgb(255 255 255 / 0.05);
+  --c-good: #2fa36b;
+  --c-warning: #d9a21e;
+  --c-serious: #e0732e;
+  --c-critical: #e5484d;
+  /* Categorical series, validated against #0F1522 (worst adjacent CVD ΔE 11.4). */
+  --c-series-1: #5b8def;
+  --c-series-2: #d9822b;
+  --c-series-3: #1fa88c;
+  --c-series-4: #9c77e6;
+  --c-series-5: #db5e9a;
+  --c-series-6: #b8901a;
+  --c-grid: #1c2435;
+  --c-axis: #343e52;
+}
+
+[data-theme="paper"] {
+  color-scheme: light;
+  --c-page: #f6f3ec;
+  --c-surface: #f6f3ec;
+  --c-raised: #ece7dc;
+  --c-line: #d9d2c3;
+  --c-fg: #14161a;
+  --c-muted: #545a64;
+  --c-accent: #c8f25a;
+  --c-on-accent: #14161a;
+  --c-accent-text: #4a6600;
+  --c-hover: rgb(20 22 26 / 0.05);
+  --c-good: #1f7a4d;
+  --c-warning: #9a6f00;
+  --c-serious: #b5541a;
+  --c-critical: #c4343a;
+  /* Categorical series, validated against #F6F3EC (worst adjacent CVD ΔE 10.1). */
+  --c-series-1: #2f6fde;
+  --c-series-2: #c9661a;
+  --c-series-3: #0e8c72;
+  --c-series-4: #7a55d6;
+  --c-series-5: #c2417f;
+  --c-series-6: #8f6e00;
+  --c-grid: #e6e0d3;
+  --c-axis: #c4bba8;
 }
 
 @layer base {
   html {
-    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply bg-graphite-950 font-sans text-ink-100 antialiased;
+    @apply bg-page font-sans text-fg antialiased;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  [data-theme] {
+    color: var(--c-fg);
   }
   :focus-visible {
-    outline: 2px solid var(--color-lime-400);
+    outline: 2px solid var(--c-accent);
     outline-offset: 2px;
+  }
+  [data-theme="paper"] :focus-visible {
+    outline-color: var(--c-accent-text);
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--c-accent) 40%, transparent);
   }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
+  }
+}
+
+@layer components {
+  .eyebrow {
+    @apply text-xs font-medium tracking-[0.08em] text-muted uppercase;
+  }
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    font-weight: 400;
+  }
+  /* Diagonal stripes for the DEMO DATA banner (evidence grammar). */
+  .demo-stripes {
+    background-image: repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--c-warning) 18%, transparent) 0 8px,
+      transparent 8px 16px
+    );
+  }
+  .skeleton {
+    background: linear-gradient(90deg, var(--c-raised) 0%, var(--c-line) 50%, var(--c-raised) 100%);
+    background-size: 200% 100%;
+    animation: skeleton 1.4s ease-in-out infinite;
+    border-radius: 2px;
+  }
+}
+
+/* ---- Marketing motion: causation only, all disabled under reduced motion ---- */
+.ledger-line {
+  animation: ledger-in 360ms var(--ease-cairn) both;
+}
+@keyframes ledger-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.slip {
+  transform: rotate(var(--slip-r, 0deg));
+  transition: transform 360ms var(--ease-cairn);
+}
+.slip:hover {
+  transform: rotate(0deg);
+}
+.chapter-art {
+  animation: fade-in 200ms var(--ease-cairn) both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-particles {
+    display: none;
+  }
+  .ledger-line,
+  .chapter-art {
+    animation: none;
+  }
+  .slip {
+    transform: none;
+  }
+}
+
+@keyframes skeleton {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media print {
+  :root {
+    color-scheme: light;
   }
 }

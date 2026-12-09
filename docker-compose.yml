@@ -83,6 +83,8 @@ services:
     build: { context: ./frontend, target: dev }
     environment:
       VITE_DEV_PROXY_TARGET: http://api:8000
+      # Windows/macOS bind mounts don't deliver file events into containers; poll instead.
+      VITE_USE_POLLING: "1"
     ports: ["127.0.0.1:5173:5173"]
     volumes: ["./frontend/src:/app/src", "./frontend/public:/app/public"]
     depends_on: [api]

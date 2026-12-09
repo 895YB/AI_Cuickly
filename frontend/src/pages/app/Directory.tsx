@@ -47,7 +47,7 @@ export function Directory() {
       <div
         role="tablist"
         aria-label="Directory sections"
-        className="flex gap-1 border-b border-graphite-700"
+        className="flex gap-1 border-b border-line"
       >
         {TABS.map((t) => (
           <button
@@ -55,8 +55,15 @@ export function Directory() {
             role="tab"
             type="button"
             aria-selected={tab === t}
-            onClick={() => setParams({ tab: t })}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === t ? "border-lime-400 text-ink-100" : "border-transparent text-slate-400 hover:text-ink-100"}`}
+            onClick={() =>
+              setParams((p) => {
+                const next = new URLSearchParams(p);
+                next.set("tab", t);
+                next.delete("q");
+                return next;
+              })
+            }
+            className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === t ? "border-accent-text text-fg" : "border-transparent text-muted hover:text-fg"}`}
           >
             {TAB_LABELS[t]}
           </button>
@@ -72,8 +79,11 @@ export function Directory() {
   );
 }
 
-function useList<T>(key: string) {
-  return useQuery({ queryKey: [key], queryFn: () => api<T[]>(`/api/v1/${key}?limit=1000`) });
+function useList<T>(key: string, q = "") {
+  return useQuery({
+    queryKey: [key, q],
+    queryFn: () => api<T[]>(`/api/v1/${key}?limit=1000${q ? `&q=${encodeURIComponent(q)}` : ""}`),
+  });
 }
 
 function useCreate(key: string, extraInvalidate: string[] = []) {
@@ -268,7 +278,9 @@ function ProjectsTab({ canWrite }: { canWrite: boolean }) {
 }
 
 function PeopleTab({ canWrite }: { canWrite: boolean }) {
-  const list = useList<Person>("people");
+  const [params, setParams] = useSearchParams();
+  const q = params.get("q") ?? "";
+  const list = useList<Person>("people", q);
   const teams = useList<Team>("teams");
   const create = useCreate("people");
   const [email, setEmail] = useState("");
@@ -288,6 +300,25 @@ function PeopleTab({ canWrite }: { canWrite: boolean }) {
   };
   return (
     <section className="flex flex-col gap-6">
+      <div className="max-w-sm">
+        <TextInput
+          label="Search people"
+          type="search"
+          placeholder="Name or email"
+          value={q}
+          onChange={(e) =>
+            setParams(
+              (p) => {
+                const next = new URLSearchParams(p);
+                if (e.target.value) next.set("q", e.target.value);
+                else next.delete("q");
+                return next;
+              },
+              { replace: true },
+            )
+          }
+        />
+      </div>
       {canWrite && <PeopleImport />}
       {canWrite && (
         <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
@@ -329,7 +360,7 @@ function PeopleTab({ canWrite }: { canWrite: boolean }) {
             <tr key={p.id}>
               <td className={cell}>
                 <div>{p.full_name ?? p.email}</div>
-                {p.full_name && <div className="text-xs text-slate-400">{p.email}</div>}
+                {p.full_name && <div className="text-xs text-muted">{p.email}</div>}
               </td>
               <td className={cell}>{p.title ?? "—"}</td>
               <td className={cell}>{nameOf(teams.data, p.team_id)}</td>
@@ -362,10 +393,10 @@ function PeopleImport() {
   });
   const s = result?.summary;
   return (
-    <div className="flex flex-col gap-3 border border-graphite-700 p-4">
+    <div className="flex flex-col gap-3 border border-line p-4">
       <div>
-        <h2 className="text-sm text-ink-100">Import org chart (CSV)</h2>
-        <p className="text-xs text-slate-400">
+        <h2 className="text-sm text-fg">Import org chart (CSV)</h2>
+        <p className="text-xs text-muted">
           Columns: <span className="font-mono">email</span> (required), full_name, title,
           department, team, external_id, status. Preview first; nothing changes until you apply.
         </p>
@@ -375,7 +406,7 @@ function PeopleImport() {
           aria-label="CSV file"
           type="file"
           accept=".csv,text/csv"
-          className="text-sm text-slate-400 file:mr-3 file:h-9 file:rounded-[2px] file:border file:border-graphite-700 file:bg-transparent file:px-3 file:text-ink-100"
+          className="text-sm text-muted file:mr-3 file:h-9 file:rounded-[2px] file:border file:border-line file:bg-transparent file:px-3 file:text-fg"
           onChange={(e) => {
             setFile(e.target.files?.[0] ?? null);
             setResult(null);
@@ -401,12 +432,12 @@ function PeopleImport() {
             {s.teams_to_create.length > 0 && ` New teams: ${s.teams_to_create.join(", ")}.`}
           </p>
           {result.warnings.map((w) => (
-            <p key={w} className="text-status-warning">
+            <p key={w} className="text-warning">
               {w}
             </p>
           ))}
           {result.errors.length > 0 && (
-            <ul className="mt-2 list-disc pl-5 text-status-critical">
+            <ul className="mt-2 list-disc pl-5 text-critical">
               {result.errors.slice(0, 20).map((err) => (
                 <li key={`${err.row}-${err.field}`}>
                   Row {err.row} ({err.field}): {err.message}

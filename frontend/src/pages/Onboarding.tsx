@@ -25,9 +25,9 @@ export function Onboarding() {
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 px-6">
       <div>
-        <p className="text-xs tracking-[0.08em] text-slate-400 uppercase">Step 1 of 1</p>
+        <p className="text-xs tracking-[0.08em] text-muted uppercase">Step 1 of 1</p>
         <h1 className="mt-2 font-display text-4xl">Create your organization</h1>
-        <p className="mt-2 text-sm text-slate-400">
+        <p className="mt-2 text-sm text-muted">
           You will be its owner. Invite your team afterwards. If someone invited you, open the link
           they sent instead.
         </p>
@@ -54,7 +54,7 @@ export function Onboarding() {
       </form>
       <button
         type="button"
-        className="text-left text-sm text-slate-400 underline-offset-4 hover:underline"
+        className="text-left text-sm text-muted underline-offset-4 hover:underline"
         onClick={() => void session.signOut()}
       >
         Signed in as {session.me?.email}. Sign out

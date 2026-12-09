@@ -1,13 +1,153 @@
-import { NavLink, Navigate, Outlet, useLocation } from "react-router";
-import { ErrorNote, Loading } from "../../components/ui.tsx";
-import { ROLE_LABELS } from "../../lib/api.ts";
+import {
+  ChevronsLeft,
+  ChevronsRight,
+  CircleDot,
+  Command as CommandIcon,
+  FlaskConical,
+  LogOut,
+  Moon,
+  Search,
+  Sun,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { NavLink, Navigate, Outlet, useLocation, useNavigate, useSearchParams } from "react-router";
+import { CommandPalette, type Command } from "../../components/CommandPalette.tsx";
+import { DateRangePicker } from "../../components/DateRangePicker.tsx";
+import { Logomark } from "../../components/Logo.tsx";
+import { Popover } from "../../components/Popover.tsx";
+import { Banner, ErrorNote, Loading } from "../../components/states.tsx";
+import { Button } from "../../components/ui.tsx";
+import { ROLE_LABELS, type Person } from "../../lib/api.ts";
+import { rangeSearch } from "../../lib/dateRange.ts";
+import { NAV } from "../../lib/nav.ts";
 import { can } from "../../lib/permissions.ts";
 import { useSession } from "../../lib/sessionContext.ts";
+import { getTheme, saveTheme, type Theme } from "../../lib/theme.ts";
+import { useOpenDemo } from "../../lib/useOpenDemo.ts";
+
+const RAIL_KEY = "cairn.railCollapsed";
 
 /** Signed-in area: requires a session and an organization. */
 export function AppLayout() {
   const session = useSession();
   const location = useLocation();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [theme, setTheme] = useState<Theme>(getTheme);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(RAIL_KEY) === "1");
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const openDemo = useOpenDemo();
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((t) => {
+      const next = t === "dark" ? "paper" : "dark";
+      saveTheme(next);
+      return next;
+    });
+  }, []);
+
+  const role = session.currentOrg?.role;
+  const keep = rangeSearch(params);
+  const go = useCallback((to: string) => navigate(`${to}${keep}`), [navigate, keep]);
+
+  const commands = useMemo<Command[]>(() => {
+    const list: Command[] = NAV.map((n) => ({
+      id: `page:${n.to}`,
+      label: n.label,
+      group: "Pages",
+      hint: n.phase ? `Phase ${n.phase}` : undefined,
+      keywords: n.question,
+      run: () => go(n.to),
+    }));
+    if (can(role, "members:read"))
+      list.push({
+        id: "page:members",
+        label: "Members",
+        group: "Pages",
+        keywords: "invite users roles",
+        run: () => go("/app/settings/members"),
+      });
+    list.push({
+      id: "page:directory",
+      label: "Directory",
+      group: "Pages",
+      keywords: "people teams departments projects csv import",
+      run: () => go("/app/settings/directory"),
+    });
+    if (can(role, "audit:read"))
+      list.push({
+        id: "page:audit",
+        label: "Audit log",
+        group: "Pages",
+        keywords: "history changes",
+        run: () => go("/app/settings/audit"),
+      });
+    if (can(role, "members:write"))
+      list.push({
+        id: "action:invite",
+        label: "Invite a member",
+        group: "Actions",
+        keywords: "add user",
+        run: () => go("/app/settings/members"),
+      });
+    if (can(role, "directory:write"))
+      list.push({
+        id: "action:import",
+        label: "Import people from CSV",
+        group: "Actions",
+        keywords: "org chart upload",
+        run: () => go("/app/settings/directory"),
+      });
+    for (const m of session.me?.memberships ?? []) {
+      if (m.org_id === session.currentOrg?.org_id) continue;
+      list.push({
+        id: `org:${m.org_id}`,
+        label: `Switch to ${m.org_name}`,
+        group: "Organizations",
+        keywords: "organization workspace",
+        run: () => session.selectOrg(m.org_id),
+      });
+    }
+    if (!session.me?.memberships.some((m) => m.is_demo))
+      list.push({
+        id: "action:demo",
+        label: "Open the demo workspace",
+        group: "Actions",
+        keywords: "example sample data",
+        run: () => openDemo.mutate(),
+      });
+    list.push({
+      id: "action:theme",
+      label: theme === "dark" ? "Switch to paper theme" : "Switch to dark theme",
+      group: "Actions",
+      keywords: "light mode appearance",
+      run: toggleTheme,
+    });
+    list.push({
+      id: "action:signout",
+      label: "Sign out",
+      group: "Actions",
+      keywords: "log out",
+      run: () => void session.signOut(),
+    });
+    return list;
+  }, [role, session, go, theme, toggleTheme, openDemo]);
+
+  const onPerson = useCallback(
+    (p: Person) => navigate(`/app/settings/directory?tab=people&q=${encodeURIComponent(p.email)}`),
+    [navigate],
+  );
 
   if (session.isLoading)
     return (
@@ -16,33 +156,99 @@ export function AppLayout() {
       </div>
     );
   if (session.isSignedOut) {
-    return <Navigate to={`/login?return_to=${encodeURIComponent(location.pathname)}`} replace />;
+    return (
+      <Navigate
+        to={`/login?return_to=${encodeURIComponent(location.pathname + location.search)}`}
+        replace
+      />
+    );
   }
   if (session.error)
     return (
       <div className="p-8">
-        <ErrorNote error={session.error} />
+        <ErrorNote error={session.error} onRetry={() => void session.refresh()} />
       </div>
     );
   if (!session.currentOrg) return <Navigate to="/onboarding" replace />;
+  const org = session.currentOrg;
 
-  const role = session.currentOrg.role;
-  const links = [
-    { to: "/app/settings/members", label: "Members", show: can(role, "members:read") },
-    { to: "/app/directory", label: "Directory", show: true },
-    { to: "/app/audit", label: "Audit log", show: can(role, "audit:read") },
-  ];
+  const railItem = (n: (typeof NAV)[number]) => (
+    <NavLink
+      key={n.to}
+      to={`${n.to}${keep}`}
+      title={collapsed ? n.label : undefined}
+      aria-label={collapsed ? n.label : undefined}
+      className={({ isActive }) =>
+        `flex h-8 items-center gap-2.5 rounded-[2px] px-2 text-[0.8125rem] transition-colors duration-[120ms] ${
+          isActive ? "bg-hover text-fg" : "text-muted hover:text-fg"
+        } ${collapsed ? "justify-center" : ""}`
+      }
+    >
+      <n.icon aria-hidden="true" className="size-4 shrink-0" />
+      {!collapsed && <span className="truncate">{n.label}</span>}
+    </NavLink>
+  );
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="flex w-60 shrink-0 flex-col gap-6 border-r border-graphite-700 bg-navy-900 px-4 py-5">
-        <div className="text-sm font-semibold tracking-wide">◆ Cairn</div>
-        <label className="flex flex-col gap-1 text-xs text-slate-400">
-          Organization
+    <div data-theme={theme} className="flex min-h-screen bg-page text-fg">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-raised focus:px-3 focus:py-2"
+      >
+        Skip to content
+      </a>
+      <aside
+        className={`sticky top-0 flex h-screen shrink-0 flex-col gap-4 border-r border-line bg-surface px-3 py-4 transition-[width] duration-200 ${collapsed ? "w-16" : "w-[232px]"}`}
+      >
+        <div className={`flex items-center gap-2 px-1 ${collapsed ? "justify-center" : ""}`}>
+          <Logomark />
+          {!collapsed && <span className="text-sm font-semibold tracking-wide">Cairn</span>}
+        </div>
+        <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5 overflow-y-auto">
+          {NAV.filter((n) => !n.section)
+            .slice(0, 2)
+            .map(railItem)}
+          {!collapsed ? (
+            <p className="eyebrow mt-4 mb-1 px-2">Workspaces</p>
+          ) : (
+            <hr className="my-3 border-line" />
+          )}
+          {NAV.filter((n) => n.section === "workspaces").map(railItem)}
+          <div className="mt-4" />
+          {NAV.filter((n) => !n.section)
+            .slice(2)
+            .map(railItem)}
+        </nav>
+        <button
+          type="button"
+          onClick={() => {
+            setCollapsed((c) => {
+              localStorage.setItem(RAIL_KEY, c ? "0" : "1");
+              return !c;
+            });
+          }}
+          aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
+          className="flex h-8 items-center gap-2 rounded-[2px] px-2 text-xs text-muted hover:bg-hover hover:text-fg"
+        >
+          {collapsed ? (
+            <ChevronsRight aria-hidden="true" className="mx-auto size-4" />
+          ) : (
+            <ChevronsLeft aria-hidden="true" className="size-4" />
+          )}
+          {!collapsed && "Collapse"}
+        </button>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-page/95 px-4 backdrop-blur-none">
+          <label className="sr-only" htmlFor="org-switcher">
+            Organization
+          </label>
           <select
+            id="org-switcher"
             aria-label="Switch organization"
-            className="h-9 rounded-[2px] border border-graphite-700 bg-graphite-950 px-2 text-sm text-ink-100"
-            value={session.currentOrg.org_id}
+            className="h-8 max-w-48 truncate rounded-[2px] border border-transparent bg-transparent px-2 text-[0.8125rem] font-medium text-fg hover:border-line"
+            value={org.org_id}
             onChange={(e) => session.selectOrg(e.target.value)}
           >
             {session.me?.memberships.map((m) => (
@@ -51,50 +257,113 @@ export function AppLayout() {
               </option>
             ))}
           </select>
-        </label>
-        <nav aria-label="Main" className="flex flex-col gap-1 text-sm">
-          {links
-            .filter((l) => l.show)
-            .map((l) => (
-              <NavLink
-                key={l.to}
-                to={l.to}
-                className={({ isActive }) =>
-                  `rounded-[2px] px-2 py-1.5 ${isActive ? "bg-navy-800 text-ink-100" : "text-slate-400 hover:text-ink-100"}`
-                }
-              >
-                {l.label}
-              </NavLink>
-            ))}
-        </nav>
-        <div className="mt-auto border-t border-graphite-700 pt-4 text-xs text-slate-400">
-          <p className="truncate text-ink-100">{session.me?.email}</p>
-          <p>{ROLE_LABELS[role]}</p>
+          <span className="h-5 w-px bg-line" aria-hidden="true" />
+          <DateRangePicker />
           <button
             type="button"
-            className="mt-2 underline-offset-4 hover:underline"
-            onClick={() => void session.signOut()}
+            onClick={() => setPaletteOpen(true)}
+            className="ml-2 hidden h-8 min-w-56 items-center gap-2 rounded-[2px] border border-line px-2.5 text-[0.8125rem] text-muted hover:text-fg md:flex"
+            aria-keyshortcuts="Control+K Meta+K"
           >
-            Sign out
+            <Search aria-hidden="true" className="size-4" />
+            Search…
+            <kbd className="ml-auto inline-flex items-center gap-0.5 font-mono text-[0.6875rem]">
+              <CommandIcon aria-hidden="true" className="size-3" />K
+            </kbd>
           </button>
-        </div>
-      </aside>
-      <main className="min-w-0 flex-1 px-8 py-8">
-        {/* key: remount pages when the organization changes so no state carries across tenants */}
-        <Outlet key={session.currentOrg.org_id} />
-      </main>
+          <div className="ml-auto flex items-center gap-2">
+            <FreshnessPill isDemo={org.is_demo} onOpen={() => go("/app/integrations")} />
+            <Popover
+              label="Account menu"
+              align="end"
+              trigger={
+                <span className="flex size-7 items-center justify-center rounded-full bg-raised text-xs font-semibold uppercase">
+                  {(session.me?.name ?? session.me?.email ?? "?").slice(0, 2)}
+                </span>
+              }
+            >
+              {(close) => (
+                <div className="flex w-60 flex-col p-1 text-[0.8125rem]">
+                  <div className="px-2 py-2">
+                    <p className="truncate text-fg">{session.me?.email}</p>
+                    <p className="text-xs text-muted">
+                      {ROLE_LABELS[org.role]} · {org.org_name}
+                    </p>
+                  </div>
+                  <hr className="my-1 border-line" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleTheme();
+                      close();
+                    }}
+                    className="flex h-8 items-center gap-2 rounded-[2px] px-2 text-left hover:bg-hover"
+                  >
+                    {theme === "dark" ? (
+                      <Sun aria-hidden="true" className="size-4 text-muted" />
+                    ) : (
+                      <Moon aria-hidden="true" className="size-4 text-muted" />
+                    )}
+                    {theme === "dark" ? "Paper theme" : "Dark theme"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void session.signOut()}
+                    className="flex h-8 items-center gap-2 rounded-[2px] px-2 text-left hover:bg-hover"
+                  >
+                    <LogOut aria-hidden="true" className="size-4 text-muted" /> Sign out
+                  </button>
+                </div>
+              )}
+            </Popover>
+          </div>
+        </header>
+
+        {org.is_demo && (
+          <Banner kind="demo">
+            <strong className="font-semibold tracking-[0.04em]">DEMO DATA</strong>
+            <span className="ml-2 text-muted">
+              Every figure in this workspace is invented, to show how Cairn works. Nothing here
+              describes a real company.
+            </span>
+          </Banner>
+        )}
+
+        <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-6 py-6 outline-none lg:px-8">
+          {/* key: remount pages when the organization changes so no state carries across tenants */}
+          <Outlet key={org.org_id} />
+        </main>
+      </div>
+
+      {paletteOpen && (
+        <CommandPalette
+          onClose={() => setPaletteOpen(false)}
+          commands={commands}
+          searchPeople
+          onPerson={onPerson}
+        />
+      )}
     </div>
   );
 }
 
-export function AppHome() {
-  const session = useSession();
+function FreshnessPill({ isDemo, onOpen }: { isDemo: boolean; onOpen: () => void }) {
   return (
-    <Navigate
-      to={
-        can(session.currentOrg?.role, "members:read") ? "/app/settings/members" : "/app/directory"
-      }
-      replace
-    />
+    <Button size="sm" variant="ghost" onClick={onOpen} title="Data freshness. Opens Integrations.">
+      {isDemo ? (
+        <>
+          <FlaskConical aria-hidden="true" className="size-3.5 text-warning" /> Demo data
+        </>
+      ) : (
+        <>
+          <CircleDot aria-hidden="true" className="size-3.5 text-muted" /> No integrations yet
+        </>
+      )}
+    </Button>
   );
+}
+
+export function AppHome() {
+  const [params] = useSearchParams();
+  return <Navigate to={`/app/overview${rangeSearch(params)}`} replace />;
 }

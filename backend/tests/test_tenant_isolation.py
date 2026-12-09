@@ -34,6 +34,7 @@ TENANT_GET_ENDPOINTS = [
     "/api/v1/people",
     "/api/v1/projects",
     "/api/v1/audit-logs",
+    "/api/v1/overview",
 ]
 
 

@@ -17,13 +17,15 @@ export type Problem = {
 export class ApiError extends Error {
   readonly status: number;
   readonly body: unknown;
+  readonly traceId: string | null;
 
   constructor(status: number, body: unknown) {
-    const problem = (body ?? {}) as Problem;
+    const problem = (body ?? {}) as Problem & { trace_id?: string };
     super(problem.detail ?? problem.title ?? `Request failed (${status})`);
     this.name = "ApiError";
     this.status = status;
     this.body = body;
+    this.traceId = problem.trace_id ?? null;
   }
 }
 
@@ -77,7 +79,13 @@ export type Readiness = { status: "ready" | "not_ready"; checks: Record<string, 
 export type Meta = { name: string; version: string; environment: string; currency: "USD" };
 
 export type Role = "owner" | "admin" | "finance" | "team_lead" | "viewer";
-export type Membership = { org_id: string; org_name: string; org_slug: string; role: Role };
+export type Membership = {
+  org_id: string;
+  org_name: string;
+  org_slug: string;
+  role: Role;
+  is_demo: boolean;
+};
 export type Me = { id: string; email: string; name: string | null; memberships: Membership[] };
 export type Member = {
   id: string;
@@ -146,4 +154,42 @@ export const ROLE_LABELS: Record<Role, string> = {
   finance: "Finance",
   team_lead: "Team lead",
   viewer: "Viewer",
+};
+
+export type Overview = {
+  evidence: "demo" | "none" | "measured";
+  currency: "USD";
+  start: string;
+  end: string;
+  previous_start: string;
+  previous_end: string;
+  providers: string[];
+  totals: { current: string; previous: string } | null;
+  daily: { date: string; by_provider: Record<string, string> }[];
+  forecast: {
+    month: string;
+    month_to_date: string;
+    projected: string;
+    low: string;
+    high: string;
+    method: string;
+  } | null;
+  budget: { month: string; amount: string; month_to_date: string } | null;
+  attribution: { attributed: string; unattributed: string } | null;
+  explanation: {
+    previous: string;
+    current: string;
+    volume: string;
+    mix: string;
+    price: string;
+    new: string;
+    sentence: string;
+  } | null;
+  top_movers: { name: string; current: string; previous: string }[];
+  alerts: { severity: "warning" | "serious" | "critical"; title: string; detail: string }[];
+  integrations: {
+    provider: string;
+    status: "healthy" | "stale" | "failing";
+    last_synced_at: string;
+  }[];
 };

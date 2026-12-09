@@ -1,48 +1,122 @@
-import { Route, Routes } from "react-router";
-import { SessionProvider } from "./lib/session.tsx";
-import { AppHome, AppLayout } from "./pages/app/AppLayout.tsx";
-import { AuditLog } from "./pages/app/AuditLog.tsx";
-import { Directory } from "./pages/app/Directory.tsx";
-import { Members } from "./pages/app/Members.tsx";
+import { lazy, Suspense } from "react";
+import { Navigate, Route, Routes } from "react-router";
 import { Home } from "./pages/Home.tsx";
-import { InviteAccept } from "./pages/InviteAccept.tsx";
-import { Login } from "./pages/Login.tsx";
-import { NotFound } from "./pages/NotFound.tsx";
-import { Onboarding } from "./pages/Onboarding.tsx";
-import { RequireSignedIn } from "./pages/RequireSignedIn.tsx";
-import { SystemStatus } from "./pages/SystemStatus.tsx";
+
+/** Everything except the homepage is code-split so the marketing page stays small. */
+
+const QueryRoot = lazy(() => import("./lib/QueryRoot.tsx").then((m) => ({ default: m.QueryRoot })));
+const SessionProvider = lazy(() =>
+  import("./lib/session.tsx").then((m) => ({ default: m.SessionProvider })),
+);
+const RequireSignedIn = lazy(() =>
+  import("./pages/RequireSignedIn.tsx").then((m) => ({ default: m.RequireSignedIn })),
+);
+const Login = lazy(() => import("./pages/Login.tsx").then((m) => ({ default: m.Login })));
+const Onboarding = lazy(() =>
+  import("./pages/Onboarding.tsx").then((m) => ({ default: m.Onboarding })),
+);
+const InviteAccept = lazy(() =>
+  import("./pages/InviteAccept.tsx").then((m) => ({ default: m.InviteAccept })),
+);
+const SystemStatus = lazy(() =>
+  import("./pages/SystemStatus.tsx").then((m) => ({ default: m.SystemStatus })),
+);
+const NotFound = lazy(() => import("./pages/NotFound.tsx").then((m) => ({ default: m.NotFound })));
+const Legal = lazy(() => import("./pages/Legal.tsx").then((m) => ({ default: m.Legal })));
+const DesignGallery = lazy(() =>
+  import("./pages/DesignGallery.tsx").then((m) => ({ default: m.DesignGallery })),
+);
+const AppLayout = lazy(() =>
+  import("./pages/app/AppLayout.tsx").then((m) => ({ default: m.AppLayout })),
+);
+const AppHome = lazy(() =>
+  import("./pages/app/AppLayout.tsx").then((m) => ({ default: m.AppHome })),
+);
+const Overview = lazy(() =>
+  import("./pages/app/Overview.tsx").then((m) => ({ default: m.Overview })),
+);
+const Workspace = lazy(() =>
+  import("./pages/app/Workspace.tsx").then((m) => ({ default: m.Workspace })),
+);
+const SettingsLayout = lazy(() =>
+  import("./pages/app/Settings.tsx").then((m) => ({ default: m.SettingsLayout })),
+);
+const OrganizationSettings = lazy(() =>
+  import("./pages/app/Settings.tsx").then((m) => ({ default: m.OrganizationSettings })),
+);
+const Members = lazy(() => import("./pages/app/Members.tsx").then((m) => ({ default: m.Members })));
+const Directory = lazy(() =>
+  import("./pages/app/Directory.tsx").then((m) => ({ default: m.Directory })),
+);
+const AuditLog = lazy(() =>
+  import("./pages/app/AuditLog.tsx").then((m) => ({ default: m.AuditLog })),
+);
+
+const WORKSPACES = [
+  "graph",
+  "visibility",
+  "adoption",
+  "cost",
+  "roi",
+  "control",
+  "optimization",
+  "integrations",
+];
+
+function Fallback() {
+  return <div className="min-h-screen bg-page" aria-busy="true" />;
+}
 
 export function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/status" element={<SystemStatus />} />
-      <Route
-        element={
-          <SessionProvider>
-            <RequireSignedIn optional />
-          </SessionProvider>
-        }
-      >
-        <Route path="/login" element={<Login />} />
-      </Route>
-      <Route
-        element={
-          <SessionProvider>
-            <RequireSignedIn />
-          </SessionProvider>
-        }
-      >
-        <Route path="/onboarding" element={<Onboarding />} />
-        <Route path="/invite/:token" element={<InviteAccept />} />
-        <Route path="/app" element={<AppLayout />}>
-          <Route index element={<AppHome />} />
-          <Route path="settings/members" element={<Members />} />
-          <Route path="directory" element={<Directory />} />
-          <Route path="audit" element={<AuditLog />} />
+    <Suspense fallback={<Fallback />}>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route element={<QueryRoot />}>
+          <Route path="/status" element={<SystemStatus />} />
+          <Route path="/design" element={<DesignGallery />} />
+          {["privacy", "terms", "security", "dpa"].map((doc) => (
+            <Route key={doc} path={`/${doc}`} element={<Legal doc={doc} />} />
+          ))}
+          <Route
+            element={
+              <SessionProvider>
+                <RequireSignedIn optional />
+              </SessionProvider>
+            }
+          >
+            <Route path="/login" element={<Login />} />
+          </Route>
+          <Route
+            element={
+              <SessionProvider>
+                <RequireSignedIn />
+              </SessionProvider>
+            }
+          >
+            <Route path="/onboarding" element={<Onboarding />} />
+            <Route path="/invite/:token" element={<InviteAccept />} />
+            <Route path="/app" element={<AppLayout />}>
+              <Route index element={<AppHome />} />
+              <Route path="overview" element={<Overview />} />
+              {WORKSPACES.map((w) => (
+                <Route key={w} path={w} element={<Workspace path={`/app/${w}`} />} />
+              ))}
+              <Route path="settings" element={<SettingsLayout />}>
+                <Route index element={<Navigate to="organization" replace />} />
+                <Route path="organization" element={<OrganizationSettings />} />
+                <Route path="members" element={<Members />} />
+                <Route path="directory" element={<Directory />} />
+                <Route path="audit" element={<AuditLog />} />
+              </Route>
+              {/* Phase 3 paths */}
+              <Route path="directory" element={<Navigate to="/app/settings/directory" replace />} />
+              <Route path="audit" element={<Navigate to="/app/settings/audit" replace />} />
+            </Route>
+          </Route>
         </Route>
-      </Route>
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </Suspense>
   );
 }

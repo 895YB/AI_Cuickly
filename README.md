@@ -3,7 +3,7 @@
 > *Know what every AI dollar buys.* One attributed, explainable USD ledger of spend across AI providers, models, seats and teams.
 > "Cairn" is a working codename (see `docs/phase-1/01-product-strategy.md` §9).
 
-**Status:** Phase 3 (authentication and organizations) complete, awaiting approval.
+**Status:** Phase 4 (design system, app shell, Overview on demo data, marketing homepage) complete, awaiting approval.
 
 ## Repository layout
 
@@ -15,12 +15,17 @@ backend/            FastAPI API, Celery worker, Alembic migrations (Python 3.11+
   app/tenancy/      organizations, members, invitations, roles and permissions
   app/directory/    departments, teams, people (CSV import), projects
   app/audit/        append-only audit log
+  app/insights/     Overview API, spend-change decomposition, deterministic demo data
+  app/marketing/    "Book a demo" requests
   app/worker/       Celery app and tasks
   alembic/          database migrations
   tests/            pytest suite (unit + PostgreSQL integration)
 frontend/           React 19 + TypeScript + Vite 7 + Tailwind CSS 4 + React Router + TanStack Query
+  src/components/   primitives, states, chips, tabs, popover, date range picker, command palette
+  src/charts/       chart kit: stacked columns, waterfall, stat tile, meter, sparkline (each with a table view)
+  src/pages/        homepage (pre-rendered), app shell, Overview, settings, design gallery
 docs/phase-1/       product strategy, requirements, architecture, data model, API spec, design, roadmap
-docs/adr/           architecture decision records (0003: auth, sessions, tenant isolation)
+docs/adr/           architecture decision records (0003: auth and tenancy; 0004: design system)
 docker-compose.yml  local stack: postgres, redis, migrate, api, worker, beat, web
 .github/workflows/  CI: backend, frontend, docker build
 ```
@@ -38,6 +43,7 @@ docker compose up --build
 |---|---|
 | http://localhost:5173 | Web app (Vite dev server) |
 | http://localhost:5173/status | System status page (calls the API through the dev proxy) |
+| http://localhost:5173/design | Component gallery (both themes; not indexed) |
 | http://localhost:8000/healthz | Liveness |
 | http://localhost:8000/readyz | Readiness: Postgres, migrations, Redis |
 | http://localhost:8000/api/docs | Interactive API docs (disabled in production) |
@@ -68,6 +74,20 @@ The server refuses this mode in staging and production.
    WORKOS_API_KEY=sk_test_...
    ```
 5. `docker compose up -d api` and sign in at http://localhost:5173/login.
+
+## Demo workspace
+
+A new organization has no data, and Cairn never invents numbers for it: the Overview says so and offers the
+**demo workspace**. That is a separate organization (`is_demo`), created per user by `POST /api/v1/orgs/demo`, whose
+figures come from a deterministic generator (`backend/app/insights/demo_data.py`). Every demo figure carries a
+`DEMO` chip, and the app shows a striped *Demo data* banner.
+
+## Homepage and production build
+
+`npm run build` type-checks, builds the client, builds a server bundle, and pre-renders the homepage into
+`dist/index.html` (`scripts/prerender.mjs`); every other route is served `dist/app.html`. Set `SITE_URL`
+(e.g. `SITE_URL=https://cairn.example npm run build`, or `--build-arg SITE_URL=…` for the Docker image) to add the
+canonical URL, `og:url` and `sitemap.xml`. The production image (`docker build --target prod`) serves on port 8080.
 
 ## Database roles
 
