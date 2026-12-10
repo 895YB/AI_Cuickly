@@ -3,37 +3,22 @@
 Cairn shows each AI provider's logo next to its name, only to identify the integration. The
 logos are trademarks of their owners; showing them implies no partnership or endorsement.
 
-## Bundled marks (`../providerMarks.ts`)
+All logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) 1.107.0
+(`@lobehub/icons-static-svg`), MIT licence (below):
 
-From [Simple Icons](https://simpleicons.org) 16.40.0, single-colour paths:
-
-| Mark                                                   | Source licence                             |
-| ------------------------------------------------------ | ------------------------------------------ |
-| Anthropic, Google, Google Gemini, Google Cloud, Cursor | CC0-1.0 (public domain dedication)         |
-| GitHub Copilot                                         | MIT, from GitHub's Octicons (notice below) |
+| Where                                                          | Logos                                                                                                                                                       |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `../providerMarks.ts` (single colour, follows the text colour) | OpenAI, Anthropic, Cursor, GitHub Copilot                                                                                                                   |
+| This folder (original colours)                                 | Gemini (`gemini-color.svg`), Google (`google-color.svg`), Vertex AI (`vertexai-color.svg`), Azure (`azure-color.svg`), Amazon Bedrock (`bedrock-color.svg`) |
 
 Before a public launch, check each owner's brand guidelines for logo use on an integrations
-page (Anthropic, Google, GitHub, Anysphere/Cursor).
+page: OpenAI, Anthropic, Google, Microsoft, Amazon Web Services, GitHub and Anysphere (Cursor).
 
-## OpenAI, Microsoft Azure, AWS
-
-Simple Icons removed these at their owners' request, and Cairn does not redraw them. They show a
-lettered tile until the owner adds an official file here, downloaded from the company's own
-brand or press page and used under its terms:
-
-| File         | For          |
-| ------------ | ------------ |
-| `openai.svg` | OpenAI       |
-| `azure.svg`  | Azure OpenAI |
-| `aws.svg`    | AWS Bedrock  |
-
-A file here replaces the tile automatically (`ProviderLogo`); no code change is needed.
-
-## Octicons licence (GitHub Copilot mark)
+## Lobe Icons licence
 
 MIT License
 
-Copyright (c) 2026 GitHub Inc. (from @primer/octicons 19.43.0)
+Copyright (c) 2023 LobeHub
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
 associated documentation files (the "Software"), to deal in the Software without restriction,

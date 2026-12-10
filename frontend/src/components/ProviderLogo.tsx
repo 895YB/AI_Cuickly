@@ -1,17 +1,16 @@
 import { MARKS } from "../assets/providerMarks.ts";
 import { brandOf } from "../lib/brands.ts";
 
-// Official files the owner may add (assets/logos/NOTICE.md); absent ones fall back to a tile.
-const OFFICIAL = import.meta.glob<string>("../assets/logos/*.svg", {
+const COLOUR = import.meta.glob<string>("../assets/logos/*.svg", {
   eager: true,
   query: "?url",
   import: "default",
 });
-const official = (file: string): string | undefined => OFFICIAL[`../assets/logos/${file}.svg`];
 
 /**
  * The provider's logo beside its name. Decorative (the name is always written next to it), so
- * hidden from assistive technology. Single colour: it follows the text colour in both themes.
+ * hidden from assistive technology. Single-colour marks follow the text colour in both themes;
+ * logos whose original is in colour (Gemini, Google, Vertex AI, Azure, Bedrock) keep it.
  */
 export function ProviderLogo({
   provider,
@@ -35,32 +34,22 @@ export function ProviderLogo({
         height={size}
         className={`shrink-0 fill-current ${className}`}
       >
-        <path d={MARKS[brand.slug].path} />
+        {MARKS[brand.slug].paths.map((d) => (
+          <path key={d} d={d} fillRule="evenodd" />
+        ))}
       </svg>
     );
   }
-  const src = official(brand.file);
-  if (src)
-    return (
-      <img
-        aria-hidden
-        alt=""
-        src={src}
-        width={size}
-        height={size}
-        data-logo={brand.file}
-        className={`shrink-0 object-contain ${className}`}
-      />
-    );
   return (
-    <span
+    <img
       aria-hidden
-      data-logo={`${brand.file}-tile`}
-      className={`${box} rounded-[4px] border border-line font-mono leading-none font-medium text-muted`}
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}
-    >
-      {brand.letters}
-    </span>
+      alt=""
+      src={COLOUR[`../assets/logos/${brand.file}.svg`]}
+      width={size}
+      height={size}
+      data-logo={brand.file}
+      className={`shrink-0 ${className}`}
+    />
   );
 }
 
