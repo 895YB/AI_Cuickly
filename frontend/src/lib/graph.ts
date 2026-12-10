@@ -57,3 +57,22 @@ export function fold(data: AssetGraph): { nodes: Node[]; edges: Edge[] } {
   }
   return { nodes, edges: [...merged.values()] };
 }
+
+/** Which provider each node's spend comes from (null when it mixes providers), following the
+ *  edges from the provider column. "Other" groups that mix providers pass nothing on, so a
+ *  model reached partly through "Other (6)" still takes its provider from its other sources. */
+export function providersOf(nodes: Node[], edges: Edge[]): Map<string, string | null> {
+  const provider = new Map<string, string | null>();
+  for (const n of nodes) if (n.column === 0) provider.set(n.id, n.label);
+  for (let c = 1; c < COLUMNS.length; c++) {
+    for (const n of nodes.filter((m) => m.column === c)) {
+      const from = new Set<string>();
+      for (const e of edges) {
+        const p = e.target === n.id ? provider.get(e.source) : undefined;
+        if (p) from.add(p);
+      }
+      provider.set(n.id, from.size === 1 ? ([...from][0] ?? null) : null);
+    }
+  }
+  return provider;
+}

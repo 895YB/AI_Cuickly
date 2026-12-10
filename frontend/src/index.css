@@ -236,6 +236,49 @@
   }
 }
 
+/* Chart entrance: marks grow from their baseline once, when they first mount (a refetch keeps
+   the same elements, so it does not replay). Off for reduced motion. */
+@keyframes chart-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes chart-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes chart-fade {
+  from {
+    opacity: 0;
+  }
+}
+.chart-rise {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: chart-rise 560ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.chart-grow,
+.chart-grow-reverse {
+  transform-box: fill-box;
+  transform-origin: left;
+  animation: chart-grow 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.chart-grow-reverse {
+  transform-origin: right;
+}
+.chart-fade {
+  animation: chart-fade 700ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chart-rise,
+  .chart-grow,
+  .chart-grow-reverse,
+  .chart-fade {
+    animation: none;
+  }
+}
+
 @media print {
   :root {
     color-scheme: light;

@@ -7,12 +7,15 @@ export type LegendItem = { label: string; color: string; shape?: "rect" | "line"
 export function Legend({ items }: { items: LegendItem[] }) {
   if (items.length < 2) return null; // a single series is named by the title
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-label="Legend">
+    <ul className="flex flex-wrap gap-1.5 text-xs text-muted" aria-label="Legend">
       {items.map((item) => (
-        <li key={item.label} className="flex items-center gap-1.5">
+        <li
+          key={item.label}
+          className="flex h-6 items-center gap-1.5 rounded-full border border-line px-2.5"
+        >
           <span
             aria-hidden="true"
-            className={item.shape === "line" ? "h-0.5 w-3 rounded" : "size-2.5 rounded-[2px]"}
+            className={item.shape === "line" ? "h-0.5 w-3 rounded" : "size-2 rounded-full"}
             style={{ background: item.color }}
           />
           {item.label}
@@ -45,9 +48,12 @@ export function ChartFrame({
 }) {
   const [asTable, setAsTable] = useState(false);
   return (
-    <figure className="flex min-w-0 flex-col gap-3" aria-label={title}>
+    <figure
+      className="flex min-w-0 flex-col gap-4 rounded-xl border border-line bg-surface p-5 shadow-[inset_0_1px_0_rgb(255_255_255/0.04),0_1px_2px_rgb(0_0_0/0.2)]"
+      aria-label={title}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <figcaption className="flex items-center gap-2 text-sm font-medium">
+        <figcaption className="flex items-center gap-2 text-[0.9375rem] font-medium tracking-[-0.01em]">
           {title}
           {chips}
         </figcaption>
@@ -55,7 +61,7 @@ export function ChartFrame({
           type="button"
           aria-pressed={asTable}
           onClick={() => setAsTable((v) => !v)}
-          className="inline-flex h-7 items-center gap-1.5 rounded-[2px] px-2 text-xs text-muted hover:bg-hover hover:text-fg"
+          className="inline-flex h-7 items-center gap-1.5 rounded-full border border-line px-2.5 text-xs text-muted transition-colors hover:bg-hover hover:text-fg"
         >
           {asTable ? (
             <BarChart3 aria-hidden="true" className="size-3.5" />
@@ -93,6 +99,8 @@ export function ChartFrame({
   );
 }
 
+const TOOLTIP_W = 208; // w-52
+
 /** Shared tooltip shell: values lead, labels follow; line keys, not boxes. */
 export function Tooltip({
   x,
@@ -109,21 +117,22 @@ export function Tooltip({
   rows: { label: string; value: string; color?: string }[];
   footer?: { label: string; value: string };
 }) {
-  const left = Math.min(Math.max(x + 12, 0), width - 200);
+  // Right of the point, flipped to its left near the edge; never outside the chart.
+  const left = x + 12 + TOOLTIP_W > width ? Math.max(0, x - 12 - TOOLTIP_W) : Math.max(0, x + 12);
   return (
     <div
       role="presentation"
-      className="pointer-events-none absolute z-10 w-48 rounded-[6px] border border-line bg-raised p-2.5 text-xs shadow-[0_8px_24px_rgb(0_0_0/0.35)]"
+      className="pointer-events-none absolute z-10 w-52 rounded-lg border border-line bg-raised/90 p-3 text-xs shadow-[0_16px_40px_-12px_rgb(0_0_0/0.6)] backdrop-blur-md"
       style={{ left, top: Math.max(0, y) }}
     >
-      <p className="mb-1.5 text-muted">{title}</p>
-      <ul className="flex flex-col gap-1">
+      <p className="mb-2 font-medium text-fg">{title}</p>
+      <ul className="flex flex-col gap-1.5">
         {rows.map((r) => (
           <li key={r.label} className="flex items-center gap-2">
             {r.color && (
               <span
                 aria-hidden="true"
-                className="h-0.5 w-3 rounded"
+                className="size-2 shrink-0 rounded-full"
                 style={{ background: r.color }}
               />
             )}
@@ -133,7 +142,7 @@ export function Tooltip({
         ))}
       </ul>
       {footer && (
-        <p className="mt-1.5 flex border-t border-line pt-1.5">
+        <p className="mt-2 flex border-t border-line pt-2">
           <span className="num font-semibold text-fg">{footer.value}</span>
           <span className="ml-auto text-muted">{footer.label}</span>
         </p>

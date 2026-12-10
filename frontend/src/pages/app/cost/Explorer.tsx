@@ -6,6 +6,7 @@ import {
   StatTile,
   Waterfall,
   formatLongDate,
+  providerColor,
   seriesColor,
 } from "../../../charts/index.ts";
 import { EvidenceChip } from "../../../components/chips.tsx";
@@ -191,6 +192,7 @@ export function Explorer({ summary, refreshing }: { summary: SpendSummary; refre
         query={series.data}
         error={series.error}
         groupLabel={groupLabel}
+        byProvider={groupBy === "provider"}
         chip={chip}
         refreshing={series.isFetching && series.isPlaceholderData}
       />
@@ -205,12 +207,15 @@ function SpendChart({
   query,
   error,
   groupLabel,
+  byProvider,
   chip,
   refreshing,
 }: {
   query: Timeseries | undefined;
   error: unknown;
   groupLabel: string;
+  /** Providers keep fixed colors; other dimensions are colored in their listed order. */
+  byProvider: boolean;
   chip: React.ReactNode;
   refreshing: boolean;
 }) {
@@ -218,7 +223,12 @@ function SpendChart({
   const series = query.series.map((s, i) => ({
     key: s.key,
     label: s.label,
-    color: s.key === "__other__" ? "var(--c-muted)" : seriesColor(i),
+    color:
+      s.key === "__other__"
+        ? "var(--c-muted)"
+        : byProvider
+          ? providerColor(s.label)
+          : seriesColor(i),
   }));
   const totals = query.points.map((p) =>
     Object.values(p.values).reduce((acc, v) => acc + toCents(v), 0n),

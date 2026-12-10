@@ -119,37 +119,55 @@ export function StackedColumns({
               .map((s) => ({ s, v: Number(d.values[s.key] ?? "0") }))
               .filter((seg) => seg.v > 0);
             return (
-              <g key={d.date} opacity={active === null || active === i ? 1 : 0.55}>
-                {segments.map((seg, j) => {
-                  const top = y(base + seg.v);
-                  const bottom = y(base);
-                  base += seg.v;
-                  const isTop = j === segments.length - 1;
-                  const h = Math.max(0, bottom - top - (j > 0 ? GAP : 0));
-                  if (h <= 0) return null;
-                  return isTop ? (
-                    <path
-                      key={seg.s.key}
-                      d={columnPath(x, top, barW, h, RADIUS)}
-                      fill={seg.s.color}
-                    />
-                  ) : (
-                    <rect
-                      key={seg.s.key}
-                      x={x}
-                      y={top}
-                      width={barW}
-                      height={h}
-                      fill={seg.s.color}
-                    />
-                  );
-                })}
+              <g key={d.date}>
+                {active === i && (
+                  <rect
+                    x={i * band + 1}
+                    y={0}
+                    width={Math.max(0, band - 2)}
+                    height={plotH}
+                    rx={6}
+                    fill="var(--c-fg)"
+                    fillOpacity={0.06}
+                    pointerEvents="none"
+                  />
+                )}
+                <g
+                  className="chart-rise transition-opacity duration-150"
+                  style={{ animationDelay: `${Math.min(i * 14, 420)}ms` }}
+                  opacity={active === null || active === i ? 1 : 0.45}
+                >
+                  {segments.map((seg, j) => {
+                    const top = y(base + seg.v);
+                    const bottom = y(base);
+                    base += seg.v;
+                    const isTop = j === segments.length - 1;
+                    const h = Math.max(0, bottom - top - (j > 0 ? GAP : 0));
+                    if (h <= 0) return null;
+                    return isTop ? (
+                      <path
+                        key={seg.s.key}
+                        d={columnPath(x, top, barW, h, RADIUS)}
+                        fill={seg.s.color}
+                      />
+                    ) : (
+                      <rect
+                        key={seg.s.key}
+                        x={x}
+                        y={top}
+                        width={barW}
+                        height={h}
+                        fill={seg.s.color}
+                      />
+                    );
+                  })}
+                </g>
                 {i % labelEvery === (data.length - 1) % labelEvery && (
                   <text
                     x={x + barW / 2}
                     y={plotH + 16}
                     textAnchor="middle"
-                    className="num fill-muted text-[0.6875rem]"
+                    className={`num text-[0.6875rem] ${active === i ? "fill-fg" : "fill-muted"}`}
                   >
                     {formatShortDate(d.date)}
                   </text>
@@ -167,17 +185,6 @@ export function StackedColumns({
               </g>
             );
           })}
-          {active !== null && (
-            <line
-              x1={active * band + band / 2}
-              x2={active * band + band / 2}
-              y1={0}
-              y2={plotH}
-              stroke="var(--c-axis)"
-              strokeWidth={1}
-              pointerEvents="none"
-            />
-          )}
         </g>
       </svg>
       {activePoint && active !== null && (

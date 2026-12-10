@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import {
   ChartFrame,
   Meter,
-  seriesColor,
+  providerColor,
   StackedColumns,
   StatTile,
   WATERFALL_COLORS,
@@ -191,7 +191,7 @@ function OverviewBody({
 
   const series = data.providers
     .slice(0, 6)
-    .map((p, i) => ({ key: p, label: p, color: seriesColor(i) }));
+    .map((p) => ({ key: p, label: p, color: providerColor(p) }));
   const peak = data.daily.reduce<{ date: string; cents: bigint } | null>((best, d) => {
     const c = Object.values(d.by_provider).reduce((a, v) => a + toCents(v), 0n);
     return !best || c > best.cents ? { date: d.date, cents: c } : best;

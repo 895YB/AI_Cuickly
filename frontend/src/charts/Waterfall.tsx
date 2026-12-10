@@ -96,10 +96,12 @@ export function Waterfall({ steps, label }: { steps: WaterfallStep[]; label: str
             >
               <rect
                 x={0}
-                y={i * ROW_H}
+                y={i * ROW_H + 2}
                 width={width}
-                height={ROW_H}
-                fill="transparent"
+                height={ROW_H - 4}
+                rx={6}
+                fill={active === i ? "var(--c-fg)" : "transparent"}
+                fillOpacity={active === i ? 0.05 : 1}
                 strokeWidth={2}
               />
               <text
@@ -125,14 +127,18 @@ export function Waterfall({ steps, label }: { steps: WaterfallStep[]; label: str
                 <path
                   d={barPath(LABEL_W + x(b.from), LABEL_W + x(b.to), top, BAR_H)}
                   fill={color}
-                  opacity={active === null || active === i ? 1 : 0.6}
+                  opacity={active === null || active === i ? 1 : 0.5}
+                  // Grows from where the step starts: left for increases and totals.
+                  className={`${b.to >= b.from ? "chart-grow" : "chart-grow-reverse"} transition-opacity duration-150`}
+                  style={{ animationDelay: `${i * 70}ms` }}
                 />
               )}
               <text
                 x={endX + 8}
                 y={top + BAR_H / 2}
                 dy="0.32em"
-                className="num fill-fg text-[0.8125rem]"
+                className={`num chart-fade fill-fg text-[0.8125rem] ${s.kind === "total" ? "font-semibold" : ""}`}
+                style={{ animationDelay: `${i * 70 + 250}ms` }}
               >
                 {value}
               </text>

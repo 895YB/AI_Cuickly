@@ -19,3 +19,22 @@ export const WATERFALL_COLORS = {
   increase: "var(--c-series-2)",
   decrease: "var(--c-series-1)",
 };
+
+/** Each provider keeps its own slot on every chart, whatever its rank or the date range:
+ *  color follows the entity, never its position. Measured data names Google "Google Vertex AI",
+ *  demo data "Google"; both share a slot. Providers past the six slots are neutral, and the
+ *  legend and tooltip name them. */
+const PROVIDER_SLOTS: Record<string, number> = {
+  Anthropic: 0,
+  OpenAI: 1,
+  Subscriptions: 2,
+  Google: 3,
+  "Google Vertex AI": 3,
+  "Azure OpenAI": 4,
+  "AWS Bedrock": 5,
+};
+
+export function providerColor(name: string): string {
+  const slot = PROVIDER_SLOTS[name];
+  return slot === undefined ? "var(--c-muted)" : seriesColor(slot);
+}
