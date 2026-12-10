@@ -1,6 +1,7 @@
 # ADR 0013: Production readiness (Phase 13)
 
-Status: proposed, 2026-12-10 (awaiting the owner's approval)
+Status: accepted, 2026-12-10 (approved by the owner; real provider validation, the external
+penetration test and the production deployment remain launch blockers)
 
 ## Context
 

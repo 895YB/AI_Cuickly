@@ -3,7 +3,7 @@
 > *Know what every AI dollar buys.* One attributed, explainable USD ledger of spend across AI providers, models, seats and teams.
 > "Cairn" is a working codename (see `docs/phase-1/01-product-strategy.md` §9).
 
-**Status:** Phases 1–12 are approved. Phase 13 (production readiness) is code complete and awaiting approval: the production configuration, hardening and runbooks are in the repository and pass every automated check, but **Cairn is not deployed anywhere**, the external penetration test has not run, and most connectors still await a real-account check. Pending owner input: the security contact (`SECURITY.md`), the Cursor live test (Phase 11), a GitHub organization with Copilot seats (Phase 6), and the launch items in `docs/operations/release-checklist.md`.
+**Status:** All 13 phases are approved. Phase 13 (production readiness) approved 2026-12-10: the production configuration, hardening and runbooks are in the repository and pass every automated check, but **Cairn is not deployed anywhere**, the external penetration test has not run, and most connectors still await a real-account check. Pending owner input: the security contact (`SECURITY.md`), the Cursor live test (Phase 11), a GitHub organization with Copilot seats (Phase 6), and the launch items in `docs/operations/release-checklist.md`.
 
 ## Build progress
 
@@ -23,9 +23,9 @@ Cairn is built in 13 phases. Each one ends with tests and an approval gate (`doc
 | 10. Optimization | Unused seats, duplicate tools, idle keys, cheaper model candidates and budget risk, each with formula, inputs and sources; accept / dismiss / realized (measured); price catalog entered by you; model comparison | ✅ Approved |
 | 11. More integrations | Cursor (seats, activity, on-demand spend), Azure OpenAI, AWS Bedrock, Google Vertex AI / Gemini billing, Google Workspace directory; per-provider docs; Available / Beta labels | ✅ Approved (Cursor live test pending; the other four are Beta until a real account is available) |
 | 12. Testing & security | Coverage floors in CI, Playwright end-to-end tests, k6 load test and baseline, security review fixes, rate and body limits, hash-pinned dependencies, dependency / secret / SAST / image scans in CI, threat model and pen-test brief | ✅ Approved (security contact pending; external pen test moved to Phase 13) |
-| 13. Production readiness | Production stack (`docker-compose.prod.yml`: Caddy HTTPS, read-only non-root containers, password-protected Redis, nightly verified backups with a health check), production smoke test in CI, error handling (409/503/500 with trace ids), pool and statement timeouts, worker time limits and job health, graceful shutdown, error boundary, security.txt, concurrency tests, operations runbooks | Code complete, awaiting approval (not deployed; pen test and real-account checks pending) |
+| 13. Production readiness | Production stack (`docker-compose.prod.yml`: Caddy HTTPS, read-only non-root containers, password-protected Redis, nightly verified backups with a health check), production smoke test in CI, error handling (409/503/500 with trace ids), pool and statement timeouts, worker time limits and job health, graceful shutdown, error boundary, security.txt, concurrency tests, operations runbooks | ✅ Approved (not deployed; pen test, real-account checks and security contact pending) |
 
-**Phase 13 gate (proposed in ADR 0013):** five separate states, each reported on its own:
+**Phase 13 gate (proposed in ADR 0013, approved):** five separate states, each reported on its own:
 code complete (done), automated tests passed (all local runs green, listed below; CI runs on push),
 real provider validation (`docs/integrations/validation.md`), external security audit (not started:
 needs staging and a signed engagement), production deployment (not started: needs the owner's hosting,
