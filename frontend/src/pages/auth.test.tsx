@@ -1,6 +1,6 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App.tsx";
 import { renderWithProviders } from "../test/render.tsx";
 import { ME_OWNER, NO_DATA, mockApi } from "../test/mockApi.ts";
@@ -46,8 +46,17 @@ describe("sign-in and guards", () => {
       "GET /api/v1/auth/config": { status: 200, body: { provider: "workos" } },
     });
     renderWithProviders(<App />, { route: "/login" });
-    expect(await screen.findByRole("button", { name: "Continue to sign in" })).toBeInTheDocument();
+    const signIn = await screen.findByRole("button", { name: "Sign in with email" });
+    expect(screen.getByRole("button", { name: "Create an account" })).toBeInTheDocument();
+    expect(screen.getByText(/six-digit code/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Work email")).not.toBeInTheDocument();
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    fireEvent.click(screen.getByRole("button", { name: "Create an account" }));
+    expect(assign).toHaveBeenLastCalledWith("/api/v1/auth/login?screen=sign-up&return_to=%2Fapp");
+    fireEvent.click(signIn);
+    expect(assign).toHaveBeenLastCalledWith("/api/v1/auth/login?screen=sign-in&return_to=%2Fapp");
+    vi.unstubAllGlobals();
   });
 
   it("public demo: one click opens a private demo workspace", async () => {

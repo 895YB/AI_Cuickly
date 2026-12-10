@@ -9,6 +9,15 @@
 - **`AUTH_PROVIDER=dev`** is a password-less login for local development and tests. The settings validation refuses it when
   `APP_ENV` is `staging` or `production`, and the route checks again.
 - Accounts are linked by email only when WorkOS reports the email as **verified**.
+- **Email codes (one-time passwords):** sign-in and sign-up use WorkOS **Magic Auth**, a
+  six-digit single-use code emailed by WorkOS that expires after 10 minutes. It is enabled in the
+  WorkOS dashboard. New accounts always confirm their email with a code (WorkOS email
+  verification is always on), and the callback refuses unverified emails. The login page has
+  **Sign in with email** and **Create an account**; `/auth/login?screen=sign-up` opens AuthKit's
+  sign-up screen (`screen_hint`). Cairn does not generate or store codes itself, which keeps code
+  storage, guess limits and email delivery with WorkOS. Chosen 2026-12-10 over Cairn-issued codes
+  over our own SMTP. The public demo (`AUTH_PROVIDER=guest`) keeps its anonymous guest access,
+  with no email.
 
 ## Sessions
 - Sessions live on the server: a random 256-bit token sits in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` is required in staging and production).

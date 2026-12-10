@@ -10,7 +10,9 @@ Owner decisions and accounts (cannot be done from the repository):
 
 - [ ] Hosting chosen and paid for; host prepared as in [deployment.md](deployment.md#host-requirements).
 - [ ] Domain and DNS record pointing at the host.
-- [ ] WorkOS production environment with the production redirect URI.
+- [ ] WorkOS production environment with the production redirect URI and Magic Auth on; a new
+      account receives its email code and can sign in with it. Optional: WorkOS sends from your
+      own email domain.
 - [ ] SMTP provider configured and a test alert received.
 - [ ] Security contact chosen: `SECURITY_CONTACT` set, `SECURITY.md` updated, `/.well-known/security.txt` returns it.
 - [ ] Privacy policy, terms of service and DPA written by the owner (with legal advice) and published; the `/privacy`, `/terms`, `/dpa` pages say they are not written yet. Starting points, with every owner and legal decision marked: [docs/legal/](../legal/README.md).

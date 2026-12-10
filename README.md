@@ -152,7 +152,8 @@ The server refuses this mode in staging and production.
 
 **To use real sign-in (WorkOS):**
 1. Create a WorkOS account and open the **Staging** environment.
-2. Under *Authentication*, enable AuthKit (email + password and/or Google).
+2. Under *Authentication*, enable AuthKit and **Magic Auth** (a six-digit code emailed at sign-in
+   and sign-up; WorkOS sends it). New accounts always confirm their email with a code.
 3. Under *Redirects*, add `http://localhost:5173/api/v1/auth/callback`.
 4. Copy the **Client ID** and **API key** into `.env`:
    ```

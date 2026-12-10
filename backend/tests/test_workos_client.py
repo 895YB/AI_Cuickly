@@ -19,9 +19,17 @@ def test_authorization_url() -> None:
         "redirect_uri": ["http://localhost:5173/api/v1/auth/callback"],
         "response_type": ["code"],
         "provider": ["authkit"],
+        "screen_hint": ["sign-in"],
         "state": ["abc"],
     }
     assert "sk_test" not in url
+
+
+def test_authorization_url_sign_up_screen() -> None:
+    url = WorkOSClient("client_123", "sk_test").authorization_url(
+        redirect_uri="http://localhost:5173/api/v1/auth/callback", state="abc", screen="sign-up"
+    )
+    assert parse_qs(urlparse(url).query)["screen_hint"] == ["sign-up"]
 
 
 def _client(handler) -> WorkOSClient:  # type: ignore[no-untyped-def]

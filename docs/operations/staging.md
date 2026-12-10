@@ -65,7 +65,14 @@ before the first start: Caddy needs it to get the certificate.
 
 1. Sign in at workos.com and open the **Staging** environment (keep **Production** for
    production).
-2. *Authentication*: enable AuthKit (email + password and/or Google).
+2. *Authentication*: enable AuthKit, and turn on **Magic Auth**: people then sign in and sign
+   up with a six-digit code emailed to them (valid 10 minutes, single use). Email + password
+   and Google can stay on beside it. Email verification needs no setting: WorkOS always asks a
+   new account for an emailed code before it returns to Cairn, and Cairn refuses any account
+   WorkOS has not verified.
+   WorkOS sends these emails itself, from `workos-mail.com` (subjects start `[STAGING]` outside
+   production). To send them from your own domain, add it in the WorkOS dashboard (three CNAME
+   records); optional for staging.
 3. *Redirects*: add `https://staging.<domain>/api/v1/auth/callback`.
 4. Copy the **Client ID** and **API key** directly into `.env.staging` on the VM
    (`WORKOS_CLIENT_ID`, `WORKOS_API_KEY`).
@@ -115,8 +122,9 @@ curl -fsS https://staging.<your-domain>/healthz/jobs  # "ok" within ~5 minutes
 curl -fsS https://staging.<your-domain>/.well-known/security.txt   # once SECURITY_CONTACT is set
 ```
 
-Then sign in through WorkOS, open the demo workspace, and trigger one alert to the SMTP
-sandbox (a budget below the demo's spend does not alert: the demo never sends email; use an
+Then create an account with **Create an account** (the code arrives by email), sign out,
+sign in again with **Sign in with email** and a new code, open the demo workspace, and
+trigger one alert to the SMTP sandbox (a budget below the demo's spend does not alert: the demo never sends email; use an
 organization with a connected test account).
 
 `infra/smoke/prod-smoke.sh` runs the same stack with throwaway settings and checks HTTPS,

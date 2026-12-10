@@ -127,6 +127,19 @@ async def _start_login(c: httpx.AsyncClient, return_to: str = "/app/settings") -
     return str(httpx.URL(response.headers["location"]).params["state"])
 
 
+async def test_workos_login_opens_the_requested_screen(workos_app) -> None:  # type: ignore[no-untyped-def]
+    workos_app.dependency_overrides[get_workos_client] = lambda: fake_workos()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=workos_app), base_url="http://test", headers=ORIGIN
+    ) as c:
+        signup = await c.get("/api/v1/auth/login", params={"screen": "sign-up"})
+        assert httpx.URL(signup.headers["location"]).params["screen_hint"] == "sign-up"
+        signin = await c.get("/api/v1/auth/login")
+        assert httpx.URL(signin.headers["location"]).params["screen_hint"] == "sign-in"
+        bad = await c.get("/api/v1/auth/login", params={"screen": "https://evil.example"})
+        assert bad.status_code == 422
+
+
 async def test_workos_login_and_callback(workos_app) -> None:  # type: ignore[no-untyped-def]
     workos_app.dependency_overrides[get_workos_client] = lambda: fake_workos()
     async with httpx.AsyncClient(

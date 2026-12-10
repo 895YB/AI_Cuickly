@@ -28,20 +28,37 @@ export function Login() {
       </div>
       {config.isPending && <Loading />}
       <ErrorNote error={config.error} />
-      {config.data?.provider === "workos" && (
-        <Button
-          variant="primary"
-          className="justify-center"
-          onClick={() =>
-            window.location.assign(`/api/v1/auth/login?return_to=${encodeURIComponent(returnTo)}`)
-          }
-        >
-          Continue to sign in
-        </Button>
-      )}
+      {config.data?.provider === "workos" && <EmailCodeLogin returnTo={returnTo} />}
       {config.data?.provider === "dev" && <DevLogin returnTo={returnTo} />}
       {config.data?.provider === "guest" && <GuestLogin hours={config.data.guest_ttl_hours ?? 4} />}
     </main>
+  );
+}
+
+/**
+ * Sign-in and sign-up on WorkOS's hosted page. It emails a six-digit code: to confirm a new
+ * account's email (always), and to sign in without a password (Magic Auth, enabled in the
+ * WorkOS dashboard; see docs/operations/staging.md).
+ */
+function EmailCodeLogin({ returnTo }: { returnTo: string }) {
+  const go = (screen: "sign-in" | "sign-up") =>
+    window.location.assign(
+      `/api/v1/auth/login?screen=${screen}&return_to=${encodeURIComponent(returnTo)}`,
+    );
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-muted">
+        Enter your work email on the next page. We email you a six-digit code to confirm it is you;
+        it expires after 10 minutes. New accounts confirm their email with a code before they can
+        sign in.
+      </p>
+      <Button variant="primary" className="justify-center" onClick={() => go("sign-in")}>
+        Sign in with email
+      </Button>
+      <Button className="justify-center" onClick={() => go("sign-up")}>
+        Create an account
+      </Button>
+    </div>
   );
 }
 

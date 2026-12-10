@@ -1,6 +1,9 @@
 """WorkOS AuthKit (User Management) client: hosted sign-in, then a code exchange.
 
-Flow: our /auth/login redirects to WorkOS's hosted login. WorkOS redirects back to
+Flow: our /auth/login redirects to WorkOS's hosted login (sign-in or sign-up screen). The
+hosted page does the email checks: it always verifies a new account's email with a code before
+returning, and with Magic Auth enabled in the WorkOS dashboard (Authentication) it signs people
+in with a six-digit code emailed to them, valid for 10 minutes. WorkOS redirects back to
 /auth/callback with a one-time code, which we exchange server-side (with our API key) for the
 user's verified profile. We then issue our own session; WorkOS tokens are not stored.
 
@@ -9,12 +12,15 @@ HTTP only. It must be tested against a real WorkOS environment before being call
 """
 
 from dataclasses import dataclass
+from typing import Literal
 from urllib.parse import urlencode
 
 import httpx
 
 AUTHORIZE_URL = "https://api.workos.com/user_management/authorize"
 AUTHENTICATE_URL = "https://api.workos.com/user_management/authenticate"
+
+Screen = Literal["sign-in", "sign-up"]
 
 
 class WorkOSError(Exception):
@@ -41,13 +47,17 @@ class WorkOSClient:
         self._api_key = api_key
         self._http = http
 
-    def authorization_url(self, *, redirect_uri: str, state: str) -> str:
+    def authorization_url(
+        self, *, redirect_uri: str, state: str, screen: Screen = "sign-in"
+    ) -> str:
         query = urlencode(
             {
                 "client_id": self._client_id,
                 "redirect_uri": redirect_uri,
                 "response_type": "code",
                 "provider": "authkit",
+                # Which AuthKit screen opens first; both offer the other one.
+                "screen_hint": screen,
                 "state": state,
             }
         )

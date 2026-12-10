@@ -14,7 +14,7 @@ from app.auth.sessions import (
     revoke_session,
     set_session_cookie,
 )
-from app.auth.workos import WorkOSClient, WorkOSError, WorkOSUser
+from app.auth.workos import Screen, WorkOSClient, WorkOSError, WorkOSUser
 from app.core.config import Settings, get_settings
 from app.core.db import set_context
 from app.core.logging import get_logger
@@ -142,9 +142,12 @@ async def login(
     settings: SettingsDep,
     client: Annotated[WorkOSClient, Depends(get_workos_client)],
     return_to: Annotated[str | None, Query(max_length=500)] = None,
+    screen: Screen = "sign-in",
 ) -> RedirectResponse:
     state = secrets.token_urlsafe(24)
-    url = client.authorization_url(redirect_uri=settings.workos_redirect_uri, state=state)
+    url = client.authorization_url(
+        redirect_uri=settings.workos_redirect_uri, state=state, screen=screen
+    )
     response = RedirectResponse(url, status_code=status.HTTP_302_FOUND)
     signed = sign(
         f"{state}|{safe_return_path(return_to)}", settings.session_secret.get_secret_value()
