@@ -8,6 +8,7 @@ Run locally:
 from datetime import UTC, datetime
 
 from celery import Celery
+from celery.schedules import crontab
 from redis import Redis
 
 from app.core.config import get_settings
@@ -46,6 +47,8 @@ celery_app.conf.update(
         "heartbeat": {"task": "cairn.heartbeat", "schedule": 300.0},
         # Queues a sync for every integration whose last attempt is older than the interval.
         "sync-due": {"task": "cairn.sync_due", "schedule": 900.0},
+        # Deletes data past its retention period (app/integrations/tasks.py: purge_expired).
+        "purge-expired": {"task": "cairn.purge_expired", "schedule": crontab(hour=3, minute=30)},
     },
 )
 

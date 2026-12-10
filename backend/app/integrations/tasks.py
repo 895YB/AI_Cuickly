@@ -90,5 +90,28 @@ def sync_due() -> int:
     return len(due)
 
 
+async def _purge() -> dict[str, int]:
+    async with _session() as db:
+        raw, demo, sessions = (
+            await db.execute(
+                text("SELECT raw_records, demo_requests, sessions FROM cairn_purge_expired(:days)"),
+                {"days": get_settings().demo_request_retention_days},
+            )
+        ).one()
+        await db.commit()
+    return {"raw_records": int(raw), "demo_requests": int(demo), "sessions": int(sessions)}
+
+
+@celery_app.task(name="cairn.purge_expired")  # type: ignore[untyped-decorator]
+def purge_expired() -> dict[str, int]:
+    """Nightly retention: raw provider records older than their organization's
+    retention_days, demo requests older than DEMO_REQUEST_RETENTION_DAYS, and sessions that
+    ended more than 30 days ago (they hold an IP address and user agent). Usage facts
+    (the daily totals every page reads) are kept until the organization is deleted."""
+    counts = asyncio.run(_purge())
+    log.info("retention.purged", **counts)
+    return counts
+
+
 def enqueue_sync(org_id: uuid.UUID, integration_id: uuid.UUID, trigger: str) -> None:
     sync_integration.delay(str(org_id), str(integration_id), trigger)

@@ -74,6 +74,8 @@ class Settings(BaseSettings):
     # Shown to customers for their role's trust policy, e.g. arn:aws:iam::123456789012:root
     aws_principal_arn: str | None = None
     sync_interval_minutes: int = 60
+    # Demo requests from the marketing site (name, email, IP) are deleted after this many days.
+    demo_request_retention_days: int = Field(default=365, ge=1)
     initial_backfill_days: int = 90
     # Days re-fetched before the last synced day, because providers revise recent figures.
     sync_overlap_days: int = 3

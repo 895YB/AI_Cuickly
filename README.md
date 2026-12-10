@@ -97,7 +97,8 @@ docs/adr/           architecture decision records (0003: auth and tenancy; 0004:
 docs/integrations.md  connecting OpenAI and Anthropic, and checking the numbers
 docs/testing.md     unit, end-to-end and load tests; coverage floors
 docs/security/      threat model, pen-test brief, scans, dependency locks
-docs/operations/    deployment, environment variables, migrations, backup/restore, monitoring, incidents, release checklist
+docs/operations/    deployment, staging, environment variables, migrations, backup/restore, monitoring, incidents, release checklist
+docs/legal/         data handling facts; privacy policy draft; terms and DPA outlines (not reviewed, not published)
 loadtest/           k6 load test and baseline
 docker-compose.yml  local stack: postgres, redis, migrate, api, worker, beat, web
 docker-compose.prod.yml  production stack: caddy (HTTPS), web, api, worker, beat, postgres, redis, backup
@@ -228,6 +229,7 @@ then:
 docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
 ```
 
+Staging uses the same file with `.env.staging` on its own host ([staging](docs/operations/staging.md)).
 The API refuses to start with unsafe production settings. `infra/smoke/prod-smoke.sh` runs the
 whole production stack locally with throwaway settings and checks it (CI runs it too). Guides:
 [deployment](docs/operations/deployment.md), [environment variables](docs/operations/environment.md),
@@ -237,6 +239,12 @@ whole production stack locally with throwaway settings and checks it (CI runs it
 
 Health: `/healthz` (liveness), `/readyz` (database, migrations, Redis), `/healthz/jobs` (worker and
 beat heartbeat).
+
+Data retention and deletion: a nightly job deletes raw provider records past each
+organization's retention (395 days by default), sessions 30 days after they end, and demo
+requests after `DEMO_REQUEST_RETENTION_DAYS`. Owners delete a whole organization in Settings →
+Organization; anyone deletes their own account in Settings → Your account
+([data handling](docs/legal/data-handling.md)).
 
 ## Homepage and production build
 

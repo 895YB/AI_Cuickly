@@ -28,7 +28,7 @@ timeline (UTC) from the first minute; it becomes the post-incident review.
    changing anything.
 2. Contain: if the path is known, block it at the proxy (a Caddy `respond 404` for that
    route) or stop the API. Correctness over availability.
-3. Establish scope from the audit log (`audit_events`, per organization) and request logs
+3. Establish scope from the audit log (`audit_logs`, per organization) and request logs
    (`request_id`, `client`, `path`).
 4. Fix with a regression test in `tests/test_tenant_isolation.py`, release, verify.
 5. Notify affected customers and, where required, regulators within the legal deadlines

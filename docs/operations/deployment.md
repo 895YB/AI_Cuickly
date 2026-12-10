@@ -33,6 +33,11 @@ first-party and the Content-Security-Policy's `connect-src 'self'` holds.
 - Disk for Postgres, Redis, backups and images; copy backups off the host (see
   [backup-restore.md](backup-restore.md)).
 
+## Staging first
+
+Deploy every release to staging before production: the same compose file with
+`.env.staging` on its own host. See [staging.md](staging.md).
+
 ## First deployment
 
 1. **Accounts you need first:** a WorkOS production environment (redirect URI

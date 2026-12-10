@@ -28,6 +28,10 @@ we already know about.
 
 ## Supported versions
 
-Only the latest release tag on `main` is supported. Cairn's production configuration is ready
+Only the latest release tag on `main` is supported.
+
+Customer data deletion: owners delete an organization and all of its data in Settings →
+Organization; each person can delete their own account in Settings → Your account. Retention
+periods are listed in [docs/legal/data-handling.md](docs/legal/data-handling.md). Cairn's production configuration is ready
 (Phase 13), but no production deployment exists yet, and the external penetration test has
 not been carried out.

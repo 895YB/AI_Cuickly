@@ -71,6 +71,19 @@ API **refuses to start** when a row marked *enforced* is wrong.
 | `TASK_TIME_LIMIT_S` | no | 1500 | Hard limit per task (120–1740 s; under the 30-minute sync lock). |
 | `JOB_HEARTBEAT_MAX_AGE_S` | no | 900 | `/healthz/jobs` turns 503 after this. |
 
+## Data retention
+
+| Variable | Required | Default | Notes |
+|---|---|---|---|
+| `DEMO_REQUEST_RETENTION_DAYS` | no | 365 | "Book a demo" submissions (name, email, IP) older than this are deleted nightly. |
+
+Raw provider records are deleted nightly (03:30 UTC, `cairn.purge_expired`) once they are older
+than their organization's `organizations.retention_days` (395 days by default, about 13 months;
+set per organization in the database, `0` keeps them). The daily totals every page reads
+(`usage_facts_daily`) are kept until the organization is deleted. Deleting an organization
+(Settings → Organization, owners only) removes all of its data at once. Backups keep deleted data
+until they expire (`BACKUP_RETENTION_DAYS`).
+
 ## Backups (bundled `backup` service)
 
 | Variable | Default | Notes |

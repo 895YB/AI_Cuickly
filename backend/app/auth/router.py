@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app.auth.deps import DB, CurrentAuth
 from app.auth.models import User
@@ -16,10 +16,12 @@ from app.auth.sessions import (
 )
 from app.auth.workos import WorkOSClient, WorkOSError, WorkOSUser
 from app.core.config import Settings, get_settings
+from app.core.db import set_context
 from app.core.logging import get_logger
 from app.core.ratelimit import enforce_rate_limit
 from app.core.security import sign, unsign
 from app.tenancy.models import Membership, Organization
+from app.tenancy.permissions import Role
 
 router = APIRouter(prefix="/api/v1", tags=["auth"])
 log = get_logger("auth")
@@ -214,3 +216,41 @@ async def me(auth: CurrentAuth, db: DB) -> MeOut:
             for m, o in rows
         ],
     )
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_me(auth: CurrentAuth, db: DB, response: Response, settings: SettingsDep) -> None:
+    """Deletes the signed-in user's Cairn account: their profile, sessions, memberships and
+    team scopes. Audit entries they made stay, with the actor removed. Refused while they are
+    the only owner of an organization, so no organization is left without an owner: they
+    make someone else an owner, or delete the organization, first."""
+    owned = (
+        await db.execute(
+            select(Organization.id, Organization.name)
+            .join(Membership, Membership.org_id == Organization.id)
+            .where(Membership.user_id == auth.user.id, Membership.role == Role.OWNER)
+            .order_by(Organization.name)
+        )
+    ).all()
+    sole: list[str] = []
+    for org_id, name in owned:
+        await set_context(db, org_id=org_id)  # counting other members needs the org's context
+        owners = (
+            await db.execute(
+                select(func.count())
+                .select_from(Membership)
+                .where(Membership.org_id == org_id, Membership.role == Role.OWNER)
+            )
+        ).scalar_one()
+        if owners <= 1:
+            sole.append(name)
+    if sole:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"You are the only owner of {', '.join(sole)}. Make another member an owner, or "
+            "delete the organization, before deleting your account.",
+        )
+    await db.execute(delete(User).where(User.id == auth.user.id))
+    await db.commit()
+    clear_session_cookie(response, settings)
+    log.info("user.deleted", user_id=str(auth.user.id))

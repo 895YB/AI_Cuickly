@@ -75,3 +75,9 @@ provider.
    rotation is future work.
 9. **No external penetration test yet.** It needs a staging deployment and a signed
    engagement (`pentest.md`). It is a launch blocker.
+10. **Deleting an organization deletes its audit log.** Customer data deletion is complete by
+    design (Settings → Organization, owners only, name typed back; `DELETE /api/v1/orgs/current`),
+    so the organization's audit rows go with it. The deletion itself is recorded only as the
+    structured log line `org.deleted` (organization and user IDs). Keep application logs in a
+    log service if you need that record beyond the host's log rotation. Backups still hold the
+    data until they expire (`BACKUP_RETENTION_DAYS`).

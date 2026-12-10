@@ -33,7 +33,7 @@ by the scheduler are all created by migrations, so the schema is never edited by
   them required in a later release. Never rename or drop a column that the previous release
   still reads, since during a deployment old and new code briefly overlap.
 - `CREATE INDEX CONCURRENTLY` (in an `autocommit_block()`) for tables that may be large
-  (`usage_facts_daily`, `raw_usage_records`, `audit_events`).
+  (`usage_facts_daily`, `raw_usage_records`, `audit_logs`).
 - No data rewrites of a large table in a single transaction.
 
 ## Rolling back

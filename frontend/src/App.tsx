@@ -45,6 +45,9 @@ const SettingsLayout = lazy(() =>
 const OrganizationSettings = lazy(() =>
   import("./pages/app/Settings.tsx").then((m) => ({ default: m.OrganizationSettings })),
 );
+const AccountSettings = lazy(() =>
+  import("./pages/app/Settings.tsx").then((m) => ({ default: m.AccountSettings })),
+);
 const Members = lazy(() => import("./pages/app/Members.tsx").then((m) => ({ default: m.Members })));
 const Directory = lazy(() =>
   import("./pages/app/Directory.tsx").then((m) => ({ default: m.Directory })),
@@ -133,6 +136,7 @@ function AppRoutes() {
                 <Route path="members" element={<Members />} />
                 <Route path="directory" element={<Directory />} />
                 <Route path="audit" element={<AuditLog />} />
+                <Route path="account" element={<AccountSettings />} />
               </Route>
               {/* Phase 3 paths */}
               <Route path="directory" element={<Navigate to="/app/settings/directory" replace />} />

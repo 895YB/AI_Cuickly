@@ -13,10 +13,11 @@ Owner decisions and accounts (cannot be done from the repository):
 - [ ] WorkOS production environment with the production redirect URI.
 - [ ] SMTP provider configured and a test alert received.
 - [ ] Security contact chosen: `SECURITY_CONTACT` set, `SECURITY.md` updated, `/.well-known/security.txt` returns it.
-- [ ] Privacy policy, terms of service and DPA written by the owner (with legal advice) and published; the `/privacy`, `/terms`, `/dpa` pages say they are not written yet.
+- [ ] Privacy policy, terms of service and DPA written by the owner (with legal advice) and published; the `/privacy`, `/terms`, `/dpa` pages say they are not written yet. Starting points, with every owner and legal decision marked: [docs/legal/](../legal/README.md).
+- [ ] Data deletion checked on staging: delete a test organization (Settings → Organization) and a test account (Settings → Your account); the nightly purge (`retention.purged` in the worker log) ran.
 - [ ] Off-site backup copy configured ([backup-restore.md](backup-restore.md#the-bundled-backup-service)) and one restore drill done.
 - [ ] Uptime checks and log alerts from [monitoring.md](monitoring.md#alerts-to-configure) set up, and each alert fired once in a test.
-- [ ] Staging deployment from the same configuration, with its own secrets.
+- [ ] Staging deployment from the same configuration, with its own host, accounts and secrets ([staging.md](staging.md)).
 - [ ] External penetration test run against staging under a signed engagement ([docs/security/pentest.md](../security/pentest.md)); HIGH/CRITICAL findings fixed and retested.
 - [ ] Connector status reviewed: only connectors validated on a real account show *Available* ([integration validation](../integrations/validation.md)).
 

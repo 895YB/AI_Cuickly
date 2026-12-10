@@ -4,6 +4,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
+import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import delete, func, select
@@ -26,6 +27,7 @@ from app.tenancy.permissions import (
     Role,
 )
 
+log = structlog.get_logger(__name__)
 router = APIRouter(prefix="/api/v1", tags=["organizations"])
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 RoleName = Literal["owner", "admin", "finance", "team_lead", "viewer"]
@@ -40,6 +42,10 @@ class OrgCreate(BaseModel):
 
 class OrgUpdate(BaseModel):
     name: str = Field(min_length=2, max_length=120)
+
+
+class OrgDelete(BaseModel):
+    confirm_name: str = Field(min_length=1, max_length=120)
 
 
 class OrgOut(BaseModel):
@@ -218,6 +224,36 @@ async def update_current_org(
     )
     await db.commit()
     return OrgOut(id=str(org.id), name=org.name, slug=org.slug, role=ctx.role, is_demo=org.is_demo)
+
+
+@router.delete("/orgs/current", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_current_org(
+    body: OrgDelete,
+    ctx: Annotated[OrgContext, Depends(require(Permission.ORG_WRITE))],
+    db: DB,
+) -> Response:
+    """Deletes the organization and everything in it: members' access, integrations and
+    their encrypted credentials (the organization's data key goes too), spend, directory,
+    budgets, the registry and the audit log. Users' own accounts stay. Irreversible, so
+    owners only, and the name must be typed back exactly."""
+    if ctx.role != Role.OWNER:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only an owner can delete the organization.")
+    org = await db.get_one(Organization, ctx.org_id)
+    if body.confirm_name.strip() != org.name:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "Type the organization's name exactly as shown to confirm.",
+        )
+    # Every tenant table references organizations with ON DELETE CASCADE (directly, or
+    # through its integration, subscription or app).
+    await db.execute(delete(Organization).where(Organization.id == org.id))
+    await db.commit()
+    # The audit log is deleted with the organization, so the record of the deletion is
+    # this log line: identifiers only.
+    log.warning(
+        "org.deleted", org_id=str(org.id), actor_user_id=str(ctx.user.id), is_demo=org.is_demo
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/roles", response_model=list[RoleOut])

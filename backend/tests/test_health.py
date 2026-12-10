@@ -73,7 +73,7 @@ async def test_meta_reports_usd(client: httpx.AsyncClient) -> None:
 
 
 def test_alembic_head_is_resolvable() -> None:
-    assert alembic_head() == "0010"
+    assert alembic_head() == "0011"
 
 
 async def test_openapi_is_served(client: httpx.AsyncClient) -> None:

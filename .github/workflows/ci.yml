@@ -108,6 +108,11 @@ jobs:
       - name: Production compose file and Caddyfile are valid
         run: |
           CAIRN_ENV_FILE=.env.production.example docker compose --env-file .env.production.example             -f docker-compose.prod.yml config --quiet
+          # Staging: the same stack from its own file; every service must get APP_ENV=staging.
+          cp .env.staging.example .env.staging
+          docker compose -p cairn-staging --env-file .env.staging -f docker-compose.prod.yml             config > /tmp/staging.yml
+          grep -q 'APP_ENV: staging' /tmp/staging.yml
+          if grep -q 'APP_ENV: production' /tmp/staging.yml; then exit 1; fi
           docker run --rm -e DOMAIN=cairn.example.com -e ACME_EMAIL=ops@example.com             -v "$PWD/infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10-alpine             caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - run: docker build -t cairn-api ./backend
       # The production lock has no test tools: every runtime import (including the Celery

@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { App } from "../../App.tsx";
 import { ME_OWNER, meWithRole, mockApi } from "../../test/mockApi.ts";
 import { renderWithProviders } from "../../test/render.tsx";
@@ -32,6 +32,34 @@ describe("Organization settings", () => {
     expect(patch?.body).toEqual({ name: "Acme Labs" });
   });
 
+  it("lets only an owner delete the organization, after typing its name", async () => {
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...original, assign },
+    });
+    try {
+      const calls = mockApi({
+        "GET /api/v1/me": { status: 200, body: ME_OWNER },
+        "GET /api/v1/roles": { status: 200, body: ROLES },
+        "DELETE /api/v1/orgs/current": { status: 204, body: null },
+      });
+      renderWithProviders(<App />, { route: "/app/settings/organization" });
+      const confirm = await screen.findByLabelText("Type Acme to confirm");
+      const button = screen.getByRole("button", { name: "Delete organization" });
+      await userEvent.type(confirm, "acme");
+      expect(button).toBeDisabled();
+      await userEvent.clear(confirm);
+      await userEvent.type(confirm, "Acme");
+      await userEvent.click(button);
+      await waitFor(() => expect(assign).toHaveBeenCalledWith("/app"));
+      expect(calls.find((c) => c.method === "DELETE")?.body).toEqual({ confirm_name: "Acme" });
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: original });
+    }
+  });
+
   it("shows a viewer the name without a form", async () => {
     mockApi({
       "GET /api/v1/me": { status: 200, body: meWithRole("viewer") },
@@ -40,8 +68,40 @@ describe("Organization settings", () => {
     renderWithProviders(<App />, { route: "/app/settings/organization" });
     expect(await screen.findByText("Read access.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete organization" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Members" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Audit log" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Your account", () => {
+  it("deletes the account after the email is typed back, and explains a refusal", async () => {
+    const assign = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...original, assign },
+    });
+    try {
+      const calls = mockApi({
+        "GET /api/v1/me": { status: 200, body: ME_OWNER },
+        "DELETE /api/v1/me": {
+          status: 409,
+          body: { title: "Conflict", status: 409, detail: "You are the only owner of Acme." },
+        },
+      });
+      renderWithProviders(<App />, { route: "/app/settings/account" });
+      const confirm = await screen.findByLabelText("Type your email to confirm");
+      const button = screen.getByRole("button", { name: "Delete my account" });
+      expect(button).toBeDisabled();
+      await userEvent.type(confirm, ME_OWNER.email);
+      await userEvent.click(button);
+      expect(await screen.findByText(/You are the only owner of Acme./)).toBeInTheDocument();
+      expect(assign).not.toHaveBeenCalled();
+      expect(calls.filter((c) => c.method === "DELETE")).toHaveLength(1);
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: original });
+    }
   });
 });
 
