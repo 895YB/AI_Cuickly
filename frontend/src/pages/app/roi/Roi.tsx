@@ -31,6 +31,8 @@ import { NAV } from "../../../lib/nav.ts";
 import { can } from "../../../lib/permissions.ts";
 import { useSession } from "../../../lib/sessionContext.ts";
 import { useDateRange } from "../../../lib/useDateRange.ts";
+import { ProviderName } from "../../../components/ProviderLogo.tsx";
+import { anyBrand } from "../../../lib/brands.ts";
 
 const QUESTION = NAV.find((n) => n.to === "/app/roi")?.question ?? "";
 const n = new Intl.NumberFormat("en-US");
@@ -176,10 +178,15 @@ function Measured({
           >
             {data.tokens.map((r) => (
               <tr key={r.key ?? "none"}>
-                <td className={cell}>{r.label}</td>
-                <td className={`${cell} num`}>{formatAmount(r.token_cost)}</td>
-                <td className={`${cell} num`}>{n.format(r.tokens)}</td>
-                <td className={`${cell} num`}>{money(r.per_million)}</td>
+                <td className={cell}>
+                  <ProviderName
+                    provider={r.label}
+                    reserve={anyBrand(data.tokens.map((x) => x.label))}
+                  />
+                </td>
+                <td className={`${cell} num text-right`}>{formatAmount(r.token_cost)}</td>
+                <td className={`${cell} num text-right`}>{n.format(r.tokens)}</td>
+                <td className={`${cell} num text-right`}>{money(r.per_million)}</td>
               </tr>
             ))}
           </Table>
@@ -216,12 +223,12 @@ function Measured({
                         </p>
                       )}
                     </td>
-                    <td className={`${cell} num`}>{n.format(t.seats)}</td>
-                    <td className={`${cell} num`}>{n.format(t.active_users)}</td>
-                    <td className={`${cell} num`}>{n.format(t.active_user_days)}</td>
-                    <td className={`${cell} num`}>{money(t.cost)}</td>
-                    <td className={`${cell} num`}>{money(t.per_seat)}</td>
-                    <td className={`${cell} num`}>{money(t.per_active_user)}</td>
+                    <td className={`${cell} num text-right`}>{n.format(t.seats)}</td>
+                    <td className={`${cell} num text-right`}>{n.format(t.active_users)}</td>
+                    <td className={`${cell} num text-right`}>{n.format(t.active_user_days)}</td>
+                    <td className={`${cell} num text-right`}>{money(t.cost)}</td>
+                    <td className={`${cell} num text-right`}>{money(t.per_seat)}</td>
+                    <td className={`${cell} num text-right`}>{money(t.per_active_user)}</td>
                   </tr>
                 ))}
               </Table>
@@ -331,7 +338,7 @@ function EstimateBody({ e }: { e: RoiEstimate }) {
             {t.inputs.map((i) => (
               <tr key={i.name}>
                 <td className={cell}>{i.name}</td>
-                <td className={`${cell} num`}>
+                <td className={`${cell} num text-right`}>
                   {/cost/i.test(i.name) ? formatAmount(i.value) : n.format(Number(i.value))}
                 </td>
                 <td className={cell}>
@@ -403,8 +410,8 @@ function Assumptions({ data, canWrite }: { data: RoiAssumptionsHistory; canWrite
           {data.history.map((h) => (
             <tr key={h.version}>
               <td className={`${cell} num`}>v{h.version}</td>
-              <td className={`${cell} num`}>{h.minutes_saved_per_active_day}</td>
-              <td className={`${cell} num`}>{formatAmount(h.loaded_hourly_cost_usd)}</td>
+              <td className={`${cell} num text-right`}>{h.minutes_saved_per_active_day}</td>
+              <td className={`${cell} num text-right`}>{formatAmount(h.loaded_hourly_cost_usd)}</td>
               <td className={cell}>{h.note ?? "—"}</td>
               <td className={cell}>{h.created_by ?? "—"}</td>
               <td className={cell}>

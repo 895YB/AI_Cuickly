@@ -42,7 +42,12 @@ FEATURES = [
     ("copilot_cli", 0.12),
 ]
 EDITORS = [("vscode", 0.74), ("intellij", 0.21), ("visualstudio", 0.07), ("neovim", 0.03)]
-MODELS = [("auto", 0.61), ("gpt-5.4", 0.36), ("claude-sonnet-4.6", 0.29), ("gemini-2.5-pro", 0.08)]
+MODELS = [
+    ("auto", 0.61),
+    ("gpt-6.2-sol", 0.36),
+    ("claude-sonnet-5-5", 0.29),
+    ("gemini-3.8-flash", 0.08),
+]
 
 
 def _rng(*parts: object) -> random.Random:
@@ -163,11 +168,11 @@ def _demo_adoption(org_id: str, start: date, end: date, today: date) -> Adoption
         editors=usage(EDITORS),
         models=usage(MODELS),
         api_models=[
-            ApiModelRow(provider="OpenAI", model="gpt-5.4-mini", requests=48210, spend="912.40"),
+            ApiModelRow(provider="OpenAI", model="gpt-6-luna", requests=48210, spend="912.40"),
             ApiModelRow(
-                provider="Anthropic", model="claude-sonnet-4.6", requests=21877, spend="1310.05"
+                provider="Anthropic", model="claude-sonnet-5-5", requests=21877, spend="1310.05"
             ),
-            ApiModelRow(provider="OpenAI", model="gpt-5.4", requests=6402, spend="1188.92"),
+            ApiModelRow(provider="OpenAI", model="gpt-6.2-sol", requests=6402, spend="1188.92"),
         ],
         idle_seats=sorted(idle_rows, key=lambda r: -(r.days_idle or 10**6)),
         logins=[],

@@ -330,7 +330,7 @@ function Graph({
       </div>
       <p className="text-xs text-muted">
         {data.evidence === "demo"
-          ? "Demo data: invented workspaces, API keys and models with generic names, consistent with the demo Overview and Cost pages."
+          ? "Demo data: real model names with invented usage and spend, and invented workspaces and API keys, consistent with the demo Overview and Cost pages."
           : "Measured from provider cost reports. Map projects, workspaces and keys to Cairn projects on the Integrations page to shrink “Unattributed”."}{" "}
         Hover or focus a node to trace where its spend comes from and goes.
       </p>

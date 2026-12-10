@@ -137,7 +137,7 @@ export function Apps() {
             {data.unregistered.map((s) => (
               <tr key={key(s)}>
                 <td className={cell}>{s.label}</td>
-                <td className={`${cell} num`}>{money(s.spend)}</td>
+                <td className={`${cell} num text-right`}>{money(s.spend)}</td>
                 <td className={`${cell} text-right`}>
                   {canWrite && (
                     <Button size="sm" onClick={() => setDraft(suggestion(s))}>
@@ -192,7 +192,7 @@ export function Apps() {
                 <td className={`${cell} text-xs`}>
                   {a.sources.length ? a.sources.map((s) => <p key={key(s)}>{s.label}</p>) : "—"}
                 </td>
-                <td className={`${cell} num`}>{money(a.spend)}</td>
+                <td className={`${cell} num text-right`}>{money(a.spend)}</td>
                 <td className={`${cell} text-xs text-muted`}>
                   {a.decision_note && <p className="text-fg">{a.decision_note}</p>}
                   {a.decided_by && (

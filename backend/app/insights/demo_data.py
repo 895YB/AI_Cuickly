@@ -1,8 +1,10 @@
 """Deterministic demo dataset for organizations flagged `is_demo`.
 
 Everything here is invented. It exists so people can explore the product before connecting a
-provider, and every response built from it is labelled `evidence: "demo"`. Model names are
-deliberately generic and prices are illustrative, not quotes of any provider's price list.
+provider, and every response built from it is labelled `evidence: "demo"`. Model names are the
+providers' real model names (checked against their model pages on 2026-12-10), so the demo reads
+like a real account; the volumes, spend and blended per-token rates are invented and are not
+quotes of any provider's price list.
 
 The data is a pure function of (organization id, date, today): the same request always returns
 the same numbers, and the timeline is anchored to today so the demo always looks current.
@@ -32,12 +34,13 @@ class DemoModel:
 
 
 MODELS: tuple[DemoModel, ...] = (
-    DemoModel("openai-large", "OpenAI", "Large model", Decimal("6.00"), 95, 0.004),
-    DemoModel("openai-mini", "OpenAI", "Mini model", Decimal("0.45"), 420, 0.012),
-    DemoModel("anthropic-large", "Anthropic", "Large model", Decimal("7.50"), 60, 0.002),
-    DemoModel("anthropic-fast", "Anthropic", "Fast model", Decimal("1.10"), 180, 0.006),
-    DemoModel("anthropic-large-v2", "Anthropic", "Large model v2", Decimal("7.50"), 38, 0.01, 18),
-    DemoModel("google-pro", "Google", "Pro model", Decimal("3.20"), 40, 0.003),
+    DemoModel("openai-large", "OpenAI", "GPT-6.2 Sol", Decimal("6.00"), 95, 0.004),
+    DemoModel("openai-mini", "OpenAI", "GPT-6 Luna", Decimal("0.45"), 420, 0.012),
+    DemoModel("anthropic-large", "Anthropic", "Claude Opus 5.5", Decimal("7.50"), 60, 0.002),
+    DemoModel("anthropic-fast", "Anthropic", "Claude Haiku 5.5", Decimal("1.10"), 180, 0.006),
+    # Adopted 18 days ago: the "new models" effect in the spend explanation.
+    DemoModel("anthropic-large-v2", "Anthropic", "Claude Fable 5.2", Decimal("7.50"), 38, 0.01, 18),
+    DemoModel("google-pro", "Google", "Gemini 4 Carbon", Decimal("3.20"), 40, 0.003),
 )
 
 # Share of each model's spend by project. The remainder is unattributed.

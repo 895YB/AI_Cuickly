@@ -3,13 +3,13 @@
 import type { StackPoint, WaterfallStep } from "../../charts/index.ts";
 
 export const LEDGER_LINES: { source: string; amount: string }[] = [
-  { source: "OpenAI · Large model · Support Assistant", amount: "3010.00" },
-  { source: "Anthropic · Large model v2 · Code Review Bot", amount: "2284.40" },
-  { source: "OpenAI · Mini model · Search Rerank", amount: "1180.75" },
-  { source: "Google · Pro model · Search Rerank", amount: "942.10" },
-  { source: "Anthropic · Fast model · Docs Summarizer", amount: "731.55" },
+  { source: "OpenAI · GPT-6.2 Sol · Support Assistant", amount: "3010.00" },
+  { source: "Anthropic · Claude Fable 5.2 · Code Review Bot", amount: "2284.40" },
+  { source: "OpenAI · GPT-6 Luna · Search Rerank", amount: "1180.75" },
+  { source: "Google · Gemini 4 Carbon · Search Rerank", amount: "942.10" },
+  { source: "Anthropic · Claude Haiku 5.5 · Docs Summarizer", amount: "731.55" },
   { source: "GitHub Copilot · 120 seats · Engineering", amount: "2280.00" },
-  { source: "OpenAI · Large model · Internal Chat", amount: "618.20" },
+  { source: "OpenAI · GPT-6.2 Sol · Internal Chat", amount: "618.20" },
 ];
 
 export type DemoMonth = {

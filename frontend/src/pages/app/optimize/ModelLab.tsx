@@ -84,8 +84,8 @@ export function ModelLab() {
                   {r.in_use ? "" : " · not used in this period"}
                 </span>
               </td>
-              <td className={`${cell} num`}>{tokens(r)}</td>
-              <td className={`${cell} num`}>
+              <td className={`${cell} num text-right`}>{tokens(r)}</td>
+              <td className={`${cell} num text-right`}>
                 {r.measured_cost ? formatAmount(r.measured_cost) : "—"}
               </td>
               <td className={cell}>{rates(r.measured_per_m)}</td>
@@ -120,7 +120,7 @@ export function ModelLab() {
                   <span className="text-muted">Not in the catalog</span>
                 )}
               </td>
-              <td className={`${cell} num`}>
+              <td className={`${cell} num text-right`}>
                 {r.catalog_cost ? formatAmount(r.catalog_cost) : "—"}
               </td>
               <td className={`${cell} text-muted`}>Not measured</td>

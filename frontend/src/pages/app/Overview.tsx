@@ -30,6 +30,7 @@ import { formatMonth, timeAgo } from "../../lib/time.ts";
 import { explanationSteps } from "../../lib/explain.ts";
 import { useDateRange } from "../../lib/useDateRange.ts";
 import { useOpenDemo } from "../../lib/useOpenDemo.ts";
+import { ProviderName } from "../../components/ProviderLogo.tsx";
 
 const QUESTION = "Where is AI money going, and is anything off?";
 
@@ -353,13 +354,13 @@ function OverviewBody({
               const p = toCents(m.previous);
               return (
                 <tr key={m.name}>
-                  <td className={cell}>{m.name}</td>
+                  <td className={`${cell} whitespace-nowrap`}>{m.name}</td>
                   <td className={`${cell} num text-right`}>{formatAmount(m.current)}</td>
                   <td className={`${cell} num text-right whitespace-nowrap`}>
                     {formatAmount(centsToAmount(c - p), { signed: true })}
-                    <span className="ml-2 text-xs text-muted">
+                    <div className="text-xs text-muted">
                       {formatPercent(percentChange(c, p), { signed: true })}
-                    </span>
+                    </div>
                   </td>
                 </tr>
               );
@@ -390,7 +391,7 @@ function OverviewBody({
           <ul className="flex flex-col divide-y divide-line border-y border-line">
             {data.integrations.map((i) => (
               <li key={i.provider} className="flex items-center justify-between gap-3 py-3 text-sm">
-                <span>{i.provider}</span>
+                <ProviderName provider={i.provider} size={18} reserve />
                 <span className="flex items-center gap-3">
                   <span className="text-xs text-muted">{timeAgo(i.last_synced_at)}</span>
                   <StatusChip status={i.status} />

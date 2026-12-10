@@ -110,10 +110,10 @@ export function Prices() {
                   {p.family ? ` · family ${p.family}` : ""}
                 </span>
               </td>
-              <td className={`${cell} num`}>{p.input_per_m}</td>
-              <td className={`${cell} num`}>{p.output_per_m}</td>
-              <td className={`${cell} num`}>{p.cache_read_per_m ?? "—"}</td>
-              <td className={`${cell} num`}>{p.cache_write_per_m ?? "—"}</td>
+              <td className={`${cell} num text-right`}>{p.input_per_m}</td>
+              <td className={`${cell} num text-right`}>{p.output_per_m}</td>
+              <td className={`${cell} num text-right`}>{p.cache_read_per_m ?? "—"}</td>
+              <td className={`${cell} num text-right`}>{p.cache_write_per_m ?? "—"}</td>
               <td className={cell}>
                 <a
                   href={p.source_url}

@@ -33,6 +33,7 @@ import { can } from "../../lib/permissions.ts";
 import { NoAccess } from "../../components/NoAccess.tsx";
 import { useSession } from "../../lib/sessionContext.ts";
 import { timeAgo } from "../../lib/time.ts";
+import { ProviderLogo } from "../../components/ProviderLogo.tsx";
 
 const QUESTION = NAV.find((n) => n.to === "/app/integrations")?.question ?? "";
 
@@ -606,7 +607,10 @@ function IntegrationPanel({
     onSettled: () => refreshAll(qc),
   });
   const r = i.reconciliation;
-  const label = `${i.provider_name} · ${i.name}`;
+  // "OpenAI (demo)" already names its provider: no "OpenAI · OpenAI (demo)".
+  const label = i.name.toLowerCase().startsWith(i.provider_name.toLowerCase())
+    ? i.name
+    : `${i.provider_name} · ${i.name}`;
   const help = KEY_HELP[i.provider];
   const seatBased = i.seats !== null;
 
@@ -615,7 +619,10 @@ function IntegrationPanel({
       className="border-t border-line pt-5"
       title={
         <span className="flex flex-wrap items-center gap-3">
-          <span className="text-base">{label}</span>
+          <span className="flex items-center gap-2 text-base">
+            <ProviderLogo provider={i.provider} size={20} />
+            <span>{label}</span>
+          </span>
           {demo && <EvidenceChip evidence="demo" />}
           {i.provider_status === "beta" && <BetaChip />}
           <StatusChip status={i.health} />

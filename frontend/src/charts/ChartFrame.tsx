@@ -1,6 +1,8 @@
 import { Table2, BarChart3 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { cell, Table } from "../components/ui.tsx";
+import { ProviderLogo } from "../components/ProviderLogo.tsx";
+import { brandOf } from "../lib/brands.ts";
 
 export type LegendItem = { label: string; color: string; shape?: "rect" | "line" };
 
@@ -18,6 +20,7 @@ export function Legend({ items }: { items: LegendItem[] }) {
             className={item.shape === "line" ? "h-0.5 w-3 rounded" : "size-2 rounded-full"}
             style={{ background: item.color }}
           />
+          {brandOf(item.label) && <ProviderLogo provider={item.label} size={12} />}
           {item.label}
         </li>
       ))}

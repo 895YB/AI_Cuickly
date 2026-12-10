@@ -19,6 +19,8 @@ import { useSession } from "../../lib/sessionContext.ts";
 import { timeAgo } from "../../lib/time.ts";
 import { useDateRange } from "../../lib/useDateRange.ts";
 import { useOpenDemo } from "../../lib/useOpenDemo.ts";
+import { ProviderLogo, ProviderName } from "../../components/ProviderLogo.tsx";
+import { anyBrand } from "../../lib/brands.ts";
 
 const QUESTION = NAV.find((n) => n.to === "/app/adoption")?.question ?? "";
 const n = new Intl.NumberFormat("en-US");
@@ -304,7 +306,9 @@ function UsageTable({ title, rows }: { title: string; rows: UsageRow[] }) {
         <Table head={["Name", "Users", "Activity"]}>
           {rows.slice(0, 8).map((r) => (
             <tr key={r.name}>
-              <td className={`${cell} break-all`}>{r.name}</td>
+              <td className={`${cell} break-all`}>
+                <ProviderName provider={r.name} reserve={anyBrand(rows.map((x) => x.name))} />
+              </td>
               <td className={`${cell} num text-right`}>{n.format(r.users)}</td>
               <td className={`${cell} num text-right text-muted`}>{n.format(r.activity)}</td>
             </tr>
@@ -322,8 +326,13 @@ function ApiModels({ data, rangeLabel }: { data: AdoptionData; rangeLabel: strin
         {data.api_models.slice(0, 10).map((m) => (
           <tr key={`${m.provider}:${m.model}`}>
             <td className={cell}>
-              <div className="font-mono text-[0.8125rem]">{m.model}</div>
-              <div className="text-xs text-muted">{m.provider}</div>
+              <div className="flex items-center gap-2.5">
+                <ProviderLogo provider={m.provider} size={18} />
+                <div>
+                  <div className="font-mono text-[0.8125rem]">{m.model}</div>
+                  <div className="text-xs text-muted">{m.provider}</div>
+                </div>
+              </div>
             </td>
             <td className={`${cell} num text-right`}>{n.format(m.requests)}</td>
             <td className={`${cell} num text-right`}>{formatAmount(m.spend)}</td>

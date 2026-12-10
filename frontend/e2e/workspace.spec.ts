@@ -41,8 +41,8 @@ test("every workspace page renders the demo data, labelled, in USD", async ({ pa
   await expect(page.getByRole("cell", { name: /shared-dev/ }).first()).toBeVisible();
   // Integrations lists the demo connections, read-only (nothing can be synced or removed).
   await page.goto("/app/integrations");
-  await expect(page.getByText("OpenAI · OpenAI (demo)")).toBeVisible();
-  await expect(page.getByText("GitHub Copilot · GitHub Copilot (demo)")).toBeVisible();
+  await expect(page.getByText("OpenAI (demo)", { exact: true })).toBeVisible();
+  await expect(page.getByText("GitHub Copilot (demo)", { exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: /shared-dev/ }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Disconnect" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Sync now" })).toHaveCount(0);

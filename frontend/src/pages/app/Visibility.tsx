@@ -15,6 +15,7 @@ import { formatAmount } from "../../lib/money.ts";
 import { EvidenceChip } from "../../components/chips.tsx";
 import { NAV } from "../../lib/nav.ts";
 import { useDateRange } from "../../lib/useDateRange.ts";
+import { ProviderLogo } from "../../components/ProviderLogo.tsx";
 
 const QUESTION = NAV.find((n) => n.to === "/app/visibility")?.question ?? "";
 const KIND_LABEL: Record<EntityKind, string> = {
@@ -90,8 +91,13 @@ export function Visibility() {
                 {data.models.map((m) => (
                   <tr key={`${m.provider}:${m.model}`}>
                     <td className={cell}>
-                      <div className="font-mono text-[0.8125rem]">{m.model}</div>
-                      <div className="text-xs text-muted">{m.provider}</div>
+                      <div className="flex items-center gap-2.5">
+                        <ProviderLogo provider={m.provider} size={18} />
+                        <div>
+                          <div className="font-mono text-[0.8125rem]">{m.model}</div>
+                          <div className="text-xs text-muted">{m.provider}</div>
+                        </div>
+                      </div>
                     </td>
                     <td className={`${cell} num text-right`}>{formatAmount(m.spend)}</td>
                     <td className={`${cell} num text-right`}>
@@ -116,9 +122,9 @@ export function Visibility() {
           <AssetTable title="Projects and workspaces" rows={scopes} />
           {data.evidence === "demo" ? (
             <p className="text-xs text-muted">
-              Demo data for {data.start} to {data.end} (UTC): invented models, workspaces and API
-              keys with generic names, consistent with the demo Overview and Cost pages. Connect a
-              provider in a real organization to see your own.
+              Demo data for {data.start} to {data.end} (UTC): real model names with invented usage
+              and spend, and invented workspaces and API keys, consistent with the demo Overview and
+              Cost pages. Connect a provider in a real organization to see your own.
             </p>
           ) : (
             <p className="text-xs text-muted">
@@ -145,7 +151,8 @@ function AssetTable({ title, rows }: { title: string; rows: Inventory["assets"] 
                 {a.name}
                 {a.hint && <span className="font-mono text-xs text-muted">…{a.hint}</span>}
               </div>
-              <div className="text-xs text-muted">
+              <div className="flex items-center gap-1.5 text-xs text-muted">
+                <ProviderLogo provider={a.provider} size={12} />
                 {a.provider} · {a.integration}
               </div>
             </td>

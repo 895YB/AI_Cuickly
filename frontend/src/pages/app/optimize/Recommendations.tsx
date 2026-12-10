@@ -224,7 +224,7 @@ function RecCard({ rec, canWrite }: { rec: Recommendation; canWrite: boolean }) 
             {rec.assumptions.map((a) => (
               <tr key={a.name}>
                 <td className={cell}>{a.name}</td>
-                <td className={`${cell} num`}>{a.value}</td>
+                <td className={`${cell} num text-right`}>{a.value}</td>
                 <td className={`${cell} text-muted`}>{a.source}</td>
               </tr>
             ))}

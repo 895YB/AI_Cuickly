@@ -44,9 +44,9 @@ describe("homepage", () => {
     // Only connectors tested against a real account are claimed as available (Phase 5:
     // OpenAI and Anthropic). Everything else is Beta or Planned.
     expect(html.match(/>Available</g)).toHaveLength(2);
-    expect(html).toMatch(/OpenAI[^<]*<span[^>]*>Available</);
-    expect(html).toMatch(/Anthropic[^<]*<span[^>]*>Available</);
-    expect(html).toMatch(/Cursor[^<]*<span[^>]*>Beta</);
+    expect(html).toMatch(/>OpenAI(?:<\/span>)*<span[^>]*>Available</);
+    expect(html).toMatch(/>Anthropic(?:<\/span>)*<span[^>]*>Available</);
+    expect(html).toMatch(/>Cursor(?:<\/span>)*<span[^>]*>Beta</);
   });
 
   it("explains a different month when chosen", async () => {

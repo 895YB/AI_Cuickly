@@ -5,7 +5,7 @@ import type {
   ReactNode,
   SelectHTMLAttributes,
 } from "react";
-import { forwardRef, useId } from "react";
+import { forwardRef, useId, useLayoutEffect, useRef } from "react";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md";
@@ -186,10 +186,24 @@ export function Table({
   children: ReactNode;
   caption?: string;
 }) {
+  const tableRef = useRef<HTMLTableElement>(null);
+  // Each header takes the alignment of its column's cells, so the labels of right-aligned
+  // number columns sit over their numbers. Runs after every render: rows can change.
+  useLayoutEffect(() => {
+    const table = tableRef.current;
+    const row = table?.tBodies[0]?.rows[0];
+    const headers = table?.tHead?.rows[0]?.cells;
+    if (!row || !headers || row.cells.length !== headers.length) return;
+    Array.from(headers).forEach((th, i) => {
+      const td = row.cells.item(i);
+      const align = td ? getComputedStyle(td).textAlign : "";
+      th.style.textAlign = align === "right" || align === "end" ? "right" : "";
+    });
+  });
   return (
     // relative: keeps the sr-only header label inside the scroll box on narrow screens.
     <div className="relative overflow-x-auto">
-      <table className="w-full text-left text-sm">
+      <table ref={tableRef} className="w-full text-left text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="text-xs tracking-[0.08em] text-muted uppercase">
           <tr>

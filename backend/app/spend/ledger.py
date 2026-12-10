@@ -487,7 +487,7 @@ def _demo_lines(
             if spend <= 0:
                 continue
             provider = model.provider  # display name doubles as the demo provider key
-            name = f"{model.provider} {model.label}"
+            name = model.label  # real model names already say whose they are
             shares = [(p, Decimal(str(s[model.key]))) for p, s in demo.PROJECTS if model.key in s]
             rest = Decimal(1) - sum((s for _, s in shares), ZERO)
             owners: list[tuple[str | None, Decimal]] = [(_demo_id(p), s) for p, s in shares]

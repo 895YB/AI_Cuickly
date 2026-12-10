@@ -8,6 +8,7 @@ import { Chapters } from "./home/Chapters.tsx";
 import { MarketingFooter, MarketingNav } from "./home/Chrome.tsx";
 import { DEMO_MONTHS, LATEST_MONTH, monthSteps } from "./home/demoData.ts";
 import { HeroGraph } from "./home/HeroGraph.tsx";
+import { ProviderName } from "../components/ProviderLogo.tsx";
 
 const PROOF = ["Read-only connection", "No proxy, no SDK", "Every number shows its evidence"];
 
@@ -347,7 +348,7 @@ export function Home() {
                   key={name}
                   className="flex items-center justify-between border-b border-line py-3 text-sm"
                 >
-                  {name}
+                  <ProviderName provider={name} size={18} reserve />
                   <Chip>{status}</Chip>
                 </li>
               ))}

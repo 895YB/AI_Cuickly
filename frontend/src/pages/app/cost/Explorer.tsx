@@ -33,6 +33,8 @@ import {
   toCents,
 } from "../../../lib/money.ts";
 import { useDateRange } from "../../../lib/useDateRange.ts";
+import { ProviderName } from "../../../components/ProviderLogo.tsx";
+import { anyBrand } from "../../../lib/brands.ts";
 
 export type Source = "" | "usage" | "subscription";
 
@@ -293,15 +295,17 @@ function BreakdownTable({
           ]}
           caption={`Spend by ${groupLabel.toLowerCase()} with the change from the previous period`}
         >
-          {data.rows.map((r) => {
+          {data.rows.map((r, _i, all) => {
             const c = toCents(r.cost);
             const p = toCents(r.previous);
             return (
               <tr key={r.key ?? "none"}>
                 <td className={`${cell} max-w-56 break-words`}>
-                  {r.label}
+                  <ProviderName provider={r.label} reserve={anyBrand(all.map((x) => x.label))} />
                   {r.tokens > 0 && (
-                    <div className="num text-xs text-muted">
+                    <div
+                      className={`num text-xs text-muted ${anyBrand(all.map((x) => x.label)) ? "pl-6" : ""}`}
+                    >
                       {new Intl.NumberFormat("en-US", { notation: "compact" }).format(r.tokens)}{" "}
                       tokens
                     </div>
@@ -384,7 +388,9 @@ function Explanation({
           <Table head={["Biggest movers", "Before", "Now"]}>
             {data.movers.slice(0, 5).map((m) => (
               <tr key={m.name}>
-                <td className={`${cell} break-words`}>{m.name}</td>
+                <td className={`${cell} break-words`}>
+                  <ProviderName provider={m.name} />
+                </td>
                 <td className={`${cell} num text-right text-muted`}>{formatAmount(m.previous)}</td>
                 <td className={`${cell} num text-right`}>{formatAmount(m.current)}</td>
               </tr>

@@ -258,7 +258,8 @@ describe("Integrations", () => {
       ...ATTRIBUTION,
     });
     renderWithProviders(<App />, { route: "/app/integrations" });
-    expect(await screen.findByText("OpenAI · OpenAI (demo)")).toBeInTheDocument();
+    expect(await screen.findByText("OpenAI (demo)")).toBeInTheDocument();
+    expect(screen.queryByText("OpenAI · OpenAI (demo)")).not.toBeInTheDocument();
     expect(screen.getAllByText("DEMO").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Sync now" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Disconnect" })).not.toBeInTheDocument();
