@@ -111,15 +111,34 @@ async def set_context(
         await db.execute(CONTEXT_SQL, _context_params(db.sync_session))
 
 
+def engine_options() -> dict[str, Any]:
+    """Pool and timeout options from settings. A runaway query is cancelled by PostgreSQL
+    (statement_timeout) instead of holding a pooled connection indefinitely."""
+    settings = get_settings()
+    server_settings = {"application_name": settings.app_name}
+    if settings.db_statement_timeout_ms:
+        server_settings["statement_timeout"] = str(settings.db_statement_timeout_ms)
+    return {
+        "pool_pre_ping": True,
+        "pool_size": settings.db_pool_size,
+        "max_overflow": settings.db_max_overflow,
+        "pool_timeout": settings.db_pool_timeout_s,
+        "pool_recycle": settings.db_pool_recycle_s,
+        "connect_args": {"server_settings": server_settings},
+    }
+
+
 @lru_cache
 def get_engine() -> AsyncEngine:
-    settings = get_settings()
-    return create_async_engine(
-        settings.database_url,
-        pool_pre_ping=True,
-        pool_size=10,
-        max_overflow=10,
-    )
+    return create_async_engine(get_settings().database_url, **engine_options())
+
+
+async def dispose_engine() -> None:
+    """Close pooled connections on shutdown, so PostgreSQL sees clean disconnects."""
+    if get_engine.cache_info().currsize:
+        await get_engine().dispose()
+        get_engine.cache_clear()
+        get_sessionmaker.cache_clear()
 
 
 @lru_cache

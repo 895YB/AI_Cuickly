@@ -91,11 +91,45 @@ class Settings(BaseSettings):
     # Seconds each readiness dependency check may take before it counts as failed.
     readiness_timeout_s: float = 2.0
 
+    # --- Database pool (Phase 13) ---
+    # Per process: total connections = WEB_CONCURRENCY x (pool size + overflow), plus the
+    # worker's. Keep that under the database's max_connections.
+    db_pool_size: int = Field(default=10, ge=1)
+    db_max_overflow: int = Field(default=10, ge=0)
+    # Seconds a request waits for a free connection before failing with 503.
+    db_pool_timeout_s: float = Field(default=10.0, gt=0)
+    # Connections older than this are replaced (managed databases and proxies drop idle ones).
+    db_pool_recycle_s: int = Field(default=1800, ge=60)
+    # Longest a single SQL statement may run, in milliseconds (0 = no limit).
+    db_statement_timeout_ms: int = Field(default=30_000, ge=0)
+
+    # --- Background jobs (Phase 13) ---
+    # Hard limit for one task; the soft limit (60 s earlier) lets the task record its failure.
+    # Must stay below the sync lock's 30 minutes so a stuck sync never holds the lock forever.
+    task_time_limit_s: int = Field(default=25 * 60, ge=120, le=29 * 60)
+    # /healthz/jobs fails when the last worker heartbeat (queued by beat every 5 minutes) is
+    # older than this.
+    job_heartbeat_max_age_s: int = Field(default=15 * 60, ge=60)
+
+    # --- Security contact (Phase 13) ---
+    # Where vulnerability reports go, published at /.well-known/security.txt (RFC 9116).
+    # A mailto: or https: URI chosen by the operator. Unset: security.txt returns 404.
+    security_contact: str | None = None
+    # Optional link to the published security policy, shown in security.txt.
+    security_policy_url: str | None = None
+
     @field_validator("credentials_master_key", mode="before")
     @classmethod
     def _blank_key_is_unset(cls, value: object) -> object:
         """`CREDENTIALS_MASTER_KEY=` (as in .env.example) means "not configured", not a
         malformed key: the app starts, and connecting a provider says the vault is off."""
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("security_contact", "security_policy_url", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
         if isinstance(value, str) and not value.strip():
             return None
         return value
@@ -120,6 +154,21 @@ class Settings(BaseSettings):
                 raise ValueError("COOKIE_SECURE must be true in staging and production")
             if self.credentials_master_key is None:
                 raise ValueError("CREDENTIALS_MASTER_KEY must be set in staging and production")
+            # Cookies are Secure and credentialed CORS is on: every browser-facing URL must be
+            # HTTPS, and a wildcard origin would let any site make signed-in requests.
+            for name, url in (
+                ("FRONTEND_URL", self.frontend_url),
+                ("WORKOS_REDIRECT_URI", self.workos_redirect_uri),
+                *(("CORS_ORIGINS", origin) for origin in self.cors_origins),
+            ):
+                if not url.startswith("https://"):
+                    raise ValueError(f"{name} must use https:// in staging and production")
+        if "*" in self.cors_origins:
+            raise ValueError("CORS_ORIGINS cannot be '*': list each allowed origin")
+        if self.security_contact is not None and not self.security_contact.startswith(
+            ("mailto:", "https://")
+        ):
+            raise ValueError("SECURITY_CONTACT must be a mailto: or https:// URI")
         if self.credentials_master_key is not None:
             import base64
             import binascii

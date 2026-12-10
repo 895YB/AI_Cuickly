@@ -19,7 +19,9 @@ export default defineConfig({
     },
   },
   build: {
-    sourcemap: true,
+    // Maps are written (for an error tracker to upload) but not referenced from the bundles;
+    // the production image deletes them, so the original source is never served publicly.
+    sourcemap: "hidden",
   },
   test: {
     environment: "jsdom",

@@ -3,7 +3,7 @@
 > *Know what every AI dollar buys.* One attributed, explainable USD ledger of spend across AI providers, models, seats and teams.
 > "Cairn" is a working codename (see `docs/phase-1/01-product-strategy.md` §9).
 
-**Status:** Phases 1–12 are on `main` and approved. Phase 12's security contact for `SECURITY.md` is still pending. Phase 11's live test of the Cursor connector against a real team is still pending. Phase 6 is approved; its check against a real GitHub organization with Copilot seats is still pending.
+**Status:** Phases 1–12 are approved. Phase 13 (production readiness) is code complete and awaiting approval: the production configuration, hardening and runbooks are in the repository and pass every automated check, but **Cairn is not deployed anywhere**, the external penetration test has not run, and most connectors still await a real-account check. Pending owner input: the security contact (`SECURITY.md`), the Cursor live test (Phase 11), a GitHub organization with Copilot seats (Phase 6), and the launch items in `docs/operations/release-checklist.md`.
 
 ## Build progress
 
@@ -23,7 +23,17 @@ Cairn is built in 13 phases. Each one ends with tests and an approval gate (`doc
 | 10. Optimization | Unused seats, duplicate tools, idle keys, cheaper model candidates and budget risk, each with formula, inputs and sources; accept / dismiss / realized (measured); price catalog entered by you; model comparison | ✅ Approved |
 | 11. More integrations | Cursor (seats, activity, on-demand spend), Azure OpenAI, AWS Bedrock, Google Vertex AI / Gemini billing, Google Workspace directory; per-provider docs; Available / Beta labels | ✅ Approved (Cursor live test pending; the other four are Beta until a real account is available) |
 | 12. Testing & security | Coverage floors in CI, Playwright end-to-end tests, k6 load test and baseline, security review fixes, rate and body limits, hash-pinned dependencies, dependency / secret / SAST / image scans in CI, threat model and pen-test brief | ✅ Approved (security contact pending; external pen test moved to Phase 13) |
-| 13 | Production | Not started |
+| 13. Production readiness | Production stack (`docker-compose.prod.yml`: Caddy HTTPS, read-only non-root containers, password-protected Redis, nightly verified backups with a health check), production smoke test in CI, error handling (409/503/500 with trace ids), pool and statement timeouts, worker time limits and job health, graceful shutdown, error boundary, security.txt, concurrency tests, operations runbooks | Code complete, awaiting approval (not deployed; pen test and real-account checks pending) |
+
+**Phase 13 gate (proposed in ADR 0013):** five separate states, each reported on its own:
+code complete (done), automated tests passed (all local runs green, listed below; CI runs on push),
+real provider validation (`docs/integrations/validation.md`), external security audit (not started:
+needs staging and a signed engagement), production deployment (not started: needs the owner's hosting,
+domain, WorkOS and SMTP). Guides: `docs/operations/`.
+
+Phase 13 local results (2026-12-10): backend 323 passed, 0 failed, 0 skipped, coverage 92.95%;
+frontend 105 passed, coverage 75.4 / 64.9 / 65.5 / 76.7%; Playwright 8 passed; k6 smoke p95 104 ms,
+0% errors; production smoke 16/16; pip-audit, npm audit, gitleaks, Semgrep and Trivy clean.
 
 **Phase 12 gate (proposed in ADR 0012, approved; security contact pending):** CI green on `main` with every job (coverage floors, end-to-end, k6 smoke,
 pip-audit, npm audit, gitleaks, Semgrep, Trivy); no open HIGH/CRITICAL finding with a fix available; `docs/security/`
@@ -87,8 +97,11 @@ docs/adr/           architecture decision records (0003: auth and tenancy; 0004:
 docs/integrations.md  connecting OpenAI and Anthropic, and checking the numbers
 docs/testing.md     unit, end-to-end and load tests; coverage floors
 docs/security/      threat model, pen-test brief, scans, dependency locks
+docs/operations/    deployment, environment variables, migrations, backup/restore, monitoring, incidents, release checklist
 loadtest/           k6 load test and baseline
 docker-compose.yml  local stack: postgres, redis, migrate, api, worker, beat, web
+docker-compose.prod.yml  production stack: caddy (HTTPS), web, api, worker, beat, postgres, redis, backup
+infra/              postgres roles, Caddyfile, backup script, production smoke test
   frontend/e2e/     Playwright end-to-end tests
 .github/workflows/  CI: backend, frontend, images + Trivy, security scans, end-to-end + k6 smoke
 ```
@@ -118,6 +131,7 @@ Without it the app runs, but connecting a provider returns 503. Losing it makes 
 | http://localhost:5173/design | Component gallery (both themes; not indexed) |
 | http://localhost:8000/healthz | Liveness |
 | http://localhost:8000/readyz | Readiness: Postgres, migrations, Redis |
+| http://localhost:8000/healthz/jobs | Background jobs: last worker heartbeat (turns ok about 5 minutes after start) |
 | http://localhost:8000/api/docs | Interactive API docs (disabled in production) |
 
 Run the backend checks inside the container (Linux, Python 3.12, real Postgres and Redis):
@@ -127,7 +141,7 @@ docker compose exec api sh -c "ruff check --no-cache . && python -m mypy --cache
 ```
 
 Integration tests use a **separate `cairn_test` database**, because they migrate it down to an empty schema.
-`infra/postgres/01-create-test-db.sh` creates it when the Postgres volume is first initialized.
+`infra/postgres/01-init.sh` creates it when the Postgres volume is first initialized.
 On Windows, `docker` lives in `C:\Program Files\Docker\Docker\resources\bin` (a new terminal picks it up on PATH).
 
 ## Signing in
@@ -204,6 +218,26 @@ and new anomalies raise an alert under the header bell, emailed to the roles cho
 emails land in Mailpit at http://localhost:8025 (see `.env.example`). Owners, admins and finance manage budgets,
 subscriptions and thresholds; exports are audited. See `docs/cost-and-alerts.md`.
 
+## Production deployment
+
+`docker-compose.prod.yml` runs Cairn on one Linux host behind Caddy, which obtains the HTTPS
+certificate for your domain. Copy `.env.production.example` to `.env.production`, fill it in,
+then:
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+```
+
+The API refuses to start with unsafe production settings. `infra/smoke/prod-smoke.sh` runs the
+whole production stack locally with throwaway settings and checks it (CI runs it too). Guides:
+[deployment](docs/operations/deployment.md), [environment variables](docs/operations/environment.md),
+[migrations](docs/operations/migrations.md), [backup and restore](docs/operations/backup-restore.md),
+[monitoring](docs/operations/monitoring.md), [incident response](docs/operations/incident-response.md),
+[release checklist](docs/operations/release-checklist.md), [integration validation](docs/integrations/validation.md).
+
+Health: `/healthz` (liveness), `/readyz` (database, migrations, Redis), `/healthz/jobs` (worker and
+beat heartbeat).
+
 ## Homepage and production build
 
 `npm run build` type-checks, builds the client, builds a server bundle, and pre-renders the homepage into
@@ -250,7 +284,7 @@ npm run dev          # http://localhost:5173; proxies /api, /healthz, /readyz to
 | Load | `loadtest/README.md` |
 | Security scans | `docs/security/scans.md` |
 
-CI runs all of these, plus a live `/readyz` smoke test and a Celery round trip against real Postgres and Redis, Docker image builds with a Trivy scan, dependency / secret / static-analysis scans, and the end-to-end tests and a k6 smoke run against the whole stack. Report vulnerabilities as described in `SECURITY.md`.
+CI runs all of these, plus a migration drift check and round trip, a live `/readyz` smoke test and a Celery round trip against real Postgres and Redis, Docker image builds with a Trivy scan, dependency / secret / static-analysis scans, the end-to-end tests and a k6 smoke run against the whole stack, and the production stack smoke test (`infra/smoke/prod-smoke.sh`). Report vulnerabilities as described in `SECURITY.md`.
 
 ## Engineering rules (abridged)
 

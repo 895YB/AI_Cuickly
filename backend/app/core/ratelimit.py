@@ -39,6 +39,17 @@ def _redis() -> "Redis":
     return client
 
 
+async def close_redis_clients() -> None:
+    """Close the per-loop clients on shutdown."""
+    clients = list(_clients.values())
+    _clients.clear()
+    for client in clients:
+        try:
+            await client.aclose()
+        except Exception as exc:  # already closed, or its loop has gone
+            log.debug("redis_close_failed", error=type(exc).__name__)
+
+
 def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 

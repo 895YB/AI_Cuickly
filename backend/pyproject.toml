@@ -20,6 +20,9 @@ dependencies = [
     # Connectors and the credential vault (Phase 5)
     "anthropic>=2.18,<3",
     "cryptography>=44",
+    # kombu's Redis transport imports it without declaring it; without this line the
+    # production image's Celery worker and beat fail to start (found in Phase 13).
+    "packaging>=24",
 ]
 
 [project.optional-dependencies]

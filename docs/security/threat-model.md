@@ -47,14 +47,18 @@ provider.
 
 ## Risks that remain (known, not yet fixed)
 
-1. **Proxy IP addresses.** Behind a load balancer the API sees the proxy's address, so
-   per-IP limits apply to everyone together unless `FORWARDED_ALLOW_IPS` is set. Phase 13
-   must set it for the chosen hosting.
-2. **Public health and metadata.** `/readyz` reports whether Postgres and Redis respond,
-   and `/api/v1/meta` and `/api/v1/roles` are public. None returns customer data; Phase 13
-   can restrict `/readyz` to the internal network.
-3. **Redis without authentication in local compose.** It is bound to 127.0.0.1 there.
-   Production must use a managed Redis with authentication and TLS.
+1. **Proxy IP addresses.** *Addressed in Phase 13 for the bundled configuration:* Caddy
+   replaces any client-sent `X-Forwarded-For`, and the API trusts forwarded headers only
+   because nothing but Caddy can reach it (`docker-compose.prod.yml`). Any other hosting must
+   do the equivalent (`docs/operations/deployment.md`); otherwise per-IP limits apply to
+   everyone together.
+2. **Public health and metadata.** `/readyz`, `/healthz/jobs`, `/api/v1/meta` and
+   `/api/v1/roles` are public and return no customer data. *Phase 13:* in production
+   `/readyz` no longer returns failure details (migration revisions, exception names); they
+   are logged instead.
+3. **Redis authentication.** *Addressed in Phase 13:* the production Redis requires a
+   password and is reachable only on the internal network. Local compose still has none (it
+   binds to 127.0.0.1). A managed Redis should also use TLS (`rediss://`).
 4. **Unfixed operating-system CVEs in the API base image** (Debian has no fix yet). They
    are listed by the CI scan and picked up by rebuilding when fixes ship. See
    [scans.md](scans.md).
@@ -62,6 +66,12 @@ provider.
    working). This is deliberate; Redis health is monitored through `/readyz`.
 6. **No multi-factor authentication of our own.** Sign-in is delegated to WorkOS, so MFA
    and SSO policies are the customer's identity provider's.
-7. **Beta connectors** (Cursor, Azure OpenAI, AWS Bedrock, Google) have not been tested
+7. **Beta connectors** (GitHub Copilot, Cursor, Azure OpenAI, AWS Bedrock, Google) have not been tested
    against real accounts; their handling of unexpected responses is tested only against
    fakes.
+8. **Master key rotation.** There is no in-place re-encryption of stored provider
+   credentials under a new `CREDENTIALS_MASTER_KEY`; rotating it means customers reconnect
+   their integrations (`docs/operations/incident-response.md`). A KMS-backed key with
+   rotation is future work.
+9. **No external penetration test yet.** It needs a staging deployment and a signed
+   engagement (`pentest.md`). It is a launch blocker.

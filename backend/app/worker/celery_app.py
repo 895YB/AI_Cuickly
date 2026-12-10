@@ -5,11 +5,15 @@ Run locally:
     celery -A app.worker.celery_app beat --loglevel=INFO
 """
 
+from datetime import UTC, datetime
+
 from celery import Celery
+from redis import Redis
 
 from app.core.config import get_settings
 
 settings = get_settings()
+HEARTBEAT_KEY = "cairn:jobs:heartbeat"  # read by /healthz/jobs
 
 celery_app = Celery(
     "cairn",
@@ -24,8 +28,20 @@ celery_app.conf.update(
     timezone="UTC",
     enable_utc=True,
     task_acks_late=True,
+    # A task whose worker dies (OOM, node loss) is redelivered instead of being lost. Safe
+    # here: syncs replace their window and alerts are de-duplicated.
+    task_reject_on_worker_lost=True,
     worker_prefetch_multiplier=1,
     result_expires=3600,
+    # A stuck provider call cannot hold a worker slot forever.
+    task_time_limit=settings.task_time_limit_s,
+    task_soft_time_limit=settings.task_time_limit_s - 60,
+    # Unacknowledged tasks return to the queue after this; longer than any task may run.
+    broker_transport_options={"visibility_timeout": settings.task_time_limit_s + 600},
+    broker_connection_retry_on_startup=True,
+    worker_cancel_long_running_tasks_on_connection_loss=True,
+    # Restart a worker process after this many tasks, bounding slow memory growth.
+    worker_max_tasks_per_child=200,
     beat_schedule={
         "heartbeat": {"task": "cairn.heartbeat", "schedule": 300.0},
         # Queues a sync for every integration whose last attempt is older than the interval.
@@ -36,5 +52,11 @@ celery_app.conf.update(
 
 @celery_app.task(name="cairn.heartbeat")  # type: ignore[untyped-decorator]
 def heartbeat() -> str:
-    """Proves the broker, worker and beat are wired together."""
+    """Proves the broker, worker and beat are wired together, and records when it last ran
+    so /healthz/jobs can report a stopped worker or beat."""
+    client = Redis.from_url(get_settings().redis_url, socket_timeout=5)
+    try:
+        client.set(HEARTBEAT_KEY, datetime.now(UTC).isoformat(), ex=24 * 3600)
+    finally:
+        client.close()
     return "ok"

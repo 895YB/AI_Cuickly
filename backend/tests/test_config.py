@@ -26,6 +26,9 @@ def test_production_settings_load_from_environment(monkeypatch: pytest.MonkeyPat
         "WORKOS_API_KEY": "sk_x",
         "SESSION_SECRET": "p" * 48,
         "COOKIE_SECURE": "true",
+        "FRONTEND_URL": "https://cairn.example.test",
+        "CORS_ORIGINS": "https://cairn.example.test",
+        "WORKOS_REDIRECT_URI": "https://cairn.example.test/api/v1/auth/callback",
     }.items():
         monkeypatch.setenv(key, value)
     settings = Settings(_env_file=None)
@@ -40,6 +43,9 @@ PRODUCTION = {
     "WORKOS_API_KEY": "sk_x",
     "SESSION_SECRET": "p" * 48,
     "COOKIE_SECURE": "true",
+    "FRONTEND_URL": "https://cairn.example.test",
+    "CORS_ORIGINS": "https://cairn.example.test",
+    "WORKOS_REDIRECT_URI": "https://cairn.example.test/api/v1/auth/callback",
 }
 
 

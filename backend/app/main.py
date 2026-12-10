@@ -2,7 +2,8 @@
 
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 
 import structlog
 from fastapi import FastAPI, Request, Response
@@ -14,10 +15,12 @@ from app.audit.router import router as audit_router
 from app.auth.router import router as auth_router
 from app.control.router import router as control_router
 from app.core.config import Settings, get_settings
-from app.core.errors import install_error_handlers, problem
+from app.core.db import dispose_engine
+from app.core.errors import install_error_handlers, problem, unhandled_error
 from app.core.limits import BodySizeLimit
 from app.core.logging import configure_logging, get_logger
-from app.core.ratelimit import api_limit_exceeded
+from app.core.ratelimit import api_limit_exceeded, client_ip, close_redis_clients
+from app.core.redis import close_redis
 from app.directory.router import router as directory_router
 from app.insights.router import router as insights_router
 from app.integrations.router import router as integrations_router
@@ -47,6 +50,20 @@ def origin_allowed(request: Request, settings: Settings) -> bool:
     return origin.rstrip("/") in settings.allowed_origins or origin.rstrip("/") == own
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Graceful shutdown: uvicorn stops accepting connections on SIGTERM and lets in-flight
+    requests finish (--timeout-graceful-shutdown); then pooled connections are closed."""
+    log = get_logger("lifecycle")
+    settings = get_settings()
+    log.info("startup", version=settings.app_version, environment=settings.app_env)
+    yield
+    log.info("shutdown")
+    await dispose_engine()
+    await close_redis_clients()
+    await close_redis()
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level, settings.log_json)
@@ -59,6 +76,7 @@ def create_app() -> FastAPI:
         # Interactive docs are off in production; the OpenAPI JSON stays available.
         docs_url=None if settings.is_production else "/api/docs",
         redoc_url=None,
+        lifespan=lifespan,
     )
 
     app.add_middleware(
@@ -94,7 +112,10 @@ def create_app() -> FastAPI:
                 response = problem(429, "Too many requests", "Slow down and try again in a minute.")
                 response.headers["Retry-After"] = "60"
             else:
-                response = await call_next(request)
+                try:
+                    response = await call_next(request)
+                except Exception as exc:  # reported once, with this request's id
+                    response = await unhandled_error(request, exc)
         finally:
             structlog.contextvars.clear_contextvars()
         response.headers[REQUEST_ID_HEADER] = request_id
@@ -112,6 +133,7 @@ def create_app() -> FastAPI:
                 method=request.method,
                 path=request.url.path,
                 status=response.status_code,
+                client=client_ip(request),
                 duration_ms=round((time.perf_counter() - started) * 1000, 1),
             )
         return response

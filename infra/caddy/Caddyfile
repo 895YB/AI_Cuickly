@@ -1,0 +1,41 @@
+# Production reverse proxy (docker-compose.prod.yml). Caddy obtains and renews the HTTPS
+# certificate for $DOMAIN automatically and redirects HTTP to HTTPS.
+# Caddy replaces any X-Forwarded-For a client sends with the real peer address, so the API
+# can trust that header from Caddy (uvicorn --forwarded-allow-ips in the compose file).
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# The API's own limit is 6 MiB; refuse larger bodies here first.
+	request_body {
+		max_size 7MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+		-Via
+	}
+
+	# Same origin for the app and the API: session cookies stay first-party and the
+	# Content-Security-Policy's connect-src 'self' holds.
+	@api path /api/* /healthz /healthz/jobs /readyz /.well-known/security.txt
+	handle @api {
+		reverse_proxy api:8000 {
+			health_uri /healthz
+			health_interval 10s
+		}
+	}
+
+	handle {
+		reverse_proxy web:8080
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

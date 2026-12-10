@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router";
+import { Navigate, Route, Routes, useLocation } from "react-router";
+import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { Home } from "./pages/Home.tsx";
 
 /** Everything except the homepage is code-split so the marketing page stays small. */
@@ -77,6 +78,16 @@ function Fallback() {
 }
 
 export function App() {
+  const { pathname } = useLocation();
+  return (
+    // Navigating elsewhere clears an error shown for one page (without remounting the app).
+    <ErrorBoundary resetKey={pathname}>
+      <AppRoutes />
+    </ErrorBoundary>
+  );
+}
+
+function AppRoutes() {
   return (
     <Suspense fallback={<Fallback />}>
       <Routes>

@@ -15,6 +15,7 @@ from tests.conftest import LoginFn, create_org, owner_conn, requires_db
 PUBLIC = {
     ("GET", "/healthz"),
     ("GET", "/readyz"),
+    ("GET", "/healthz/jobs"),  # worker heartbeat age, for uptime monitors
     ("GET", "/api/v1/auth/config"),
     ("GET", "/api/v1/auth/login"),
     ("GET", "/api/v1/auth/callback"),

@@ -55,6 +55,9 @@ def test_production_requires_real_secret_and_secure_cookies(
         "auth_provider": "workos",
         "workos_client_id": "c",
         "workos_api_key": SecretStr("k"),
+        "frontend_url": "https://cairn.example.test",
+        "cors_origins": ["https://cairn.example.test"],
+        "workos_redirect_uri": "https://cairn.example.test/api/v1/auth/callback",
     }
     with pytest.raises(ValidationError, match="SESSION_SECRET must be set"):
         Settings(_env_file=None, **base, cookie_secure=True)

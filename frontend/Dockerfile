@@ -20,7 +20,7 @@ ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 # Public site origin for canonical URLs and sitemap.xml; leave empty until there is a domain.
 ARG SITE_URL=""
 ENV SITE_URL=$SITE_URL
-RUN npm run build && npm run check:currency
+RUN npm run build && npm run check:currency     && find dist -name "*.map" -delete
 
 # Production: static files behind nginx (non-root).
 # Mainline (nginx's recommended line; it gets fixes first. 1.27 is no longer rebuilt),

@@ -1,0 +1,180 @@
+# Production stack for one Linux host. Guide: docs/operations/deployment.md.
+#   cp .env.production.example .env.production   # then fill in every value
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+#
+#   internet ──443──> caddy (HTTPS, Let's Encrypt) ──> web:8080  (static app, nginx)
+#                                                   └─> api:8000  (/api, /healthz, /readyz)
+#   worker + beat (Celery) ──> redis, postgres;  backup ──> postgres ──> backups volume
+#
+# Only Caddy publishes ports. Postgres and Redis are on the internal network only; to use
+# managed services instead, see "Managed Postgres and Redis" in the deployment guide.
+name: cairn-prod
+
+x-backend: &backend
+  build:
+    context: ./backend  # default LOCK=requirements.lock: no test or lint tools in the image
+  image: cairn-api:${CAIRN_VERSION:-latest}
+  env_file: ${CAIRN_ENV_FILE:-.env.production}
+  environment: &backend-env
+    APP_ENV: ${APP_ENV:-production}
+    DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://${APP_DB_USER}:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}}
+    MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:-postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}}
+    REDIS_URL: ${REDIS_URL:-redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379/0}
+  restart: unless-stopped
+  read_only: true
+  tmpfs: ["/tmp"]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging: &logging
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN, e.g. cairn.example.com}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL for Let's Encrypt expiry notices}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logging
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_started }
+
+  web:
+    build:
+      context: ./frontend
+      target: prod
+      args:
+        SITE_URL: https://${DOMAIN}
+    image: cairn-web:${CAIRN_VERSION:-latest}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging: *logging
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  api:
+    <<: *backend
+    # Workers: WEB_CONCURRENCY (about one per core). Only Caddy can reach this port, and it
+    # replaces any client-sent X-Forwarded-For, so trusting forwarded headers from the
+    # internal network gives the API the real client address (rate limits, audit log).
+    command:
+      - uvicorn
+      - app.main:app
+      - --host=0.0.0.0
+      - --port=8000
+      - --forwarded-allow-ips=*
+      - --no-server-header
+      - --no-access-log  # the app writes one JSON line per request instead
+      - --timeout-graceful-shutdown=20
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=INFO", "--concurrency=${WORKER_CONCURRENCY:-2}"]
+    # Celery finishes running tasks on SIGTERM; unfinished ones are redelivered.
+    stop_grace_period: 120s
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.worker.celery_app inspect ping -d celery@$$HOSTNAME --timeout 10"]
+      interval: 60s
+      timeout: 20s
+      start_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  beat:
+    <<: *backend
+    # Exactly one beat per deployment, or scheduled syncs are queued twice.
+    command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"]
+    healthcheck:
+      disable: true
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-cairn}
+      APP_DB_USER: ${APP_DB_USER:-cairn_api}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
+      CAIRN_CREATE_TEST_DB: "0"  # no test database in production
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres:/docker-entrypoint-initdb.d:ro
+    shm_size: 256m
+    logging: *logging
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Password required; append-only file so queued tasks survive a restart.
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes --maxmemory-policy noeviction"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    volumes: ["redisdata:/data"]
+    logging: *logging
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Nightly pg_dump with retention. Its health check fails when the newest backup is older
+  # than BACKUP_MAX_AGE_HOURS: that is the backup monitor (docs/operations/backup-restore.md).
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/backup/backup.sh", "loop"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-cairn}
+      BACKUP_DIR: /backups
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-3}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      BACKUP_MAX_AGE_HOURS: ${BACKUP_MAX_AGE_HOURS:-26}
+    volumes:
+      - ./infra/backup:/backup:ro
+      - backups:/backups
+    logging: *logging
+    healthcheck:
+      test: ["CMD", "/bin/sh", "/backup/backup.sh", "check"]
+      interval: 15m
+      timeout: 30s
+      start_period: 10m
+    depends_on:
+      # The first backup is taken at start; wait for the schema to exist.
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:
+  redisdata:
+  backups:
+  caddy_data:
+  caddy_config:

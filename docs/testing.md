@@ -57,3 +57,21 @@ Every test fails on an uncaught page error, a console error, any 5xx response, o
 
 `E2E_BASE_URL` points the tests at another address (a staging deployment, once there is
 one: Phase 13). They need the development sign-in, so they never run against production.
+
+## Production stack smoke test
+
+`infra/smoke/prod-smoke.sh` builds and starts `docker-compose.prod.yml` with `DOMAIN=localhost`
+(Caddy's local certificate authority), throwaway secrets and fake WorkOS credentials, then checks
+16 things a production deployment must do: HTTPS and the HTTP redirect, readiness, security
+headers, no development sign-in, no API docs, no source maps, `security.txt`, a worker round
+trip through the password-protected Redis, and a backup restored into a scratch database with
+the same schema revision, policies and API grants. It removes the stack and its volumes
+afterwards (`KEEP=1` leaves it running). It needs ports 80 and 443; CI runs it in the
+`prod-smoke` job. On Windows run it from Git Bash with `PYTHON=python`.
+
+## Concurrency
+
+`backend/tests/test_concurrency.py` squeezes the database pool to two connections and sends
+interleaved requests from two organizations, so pooled connections constantly change tenant;
+no response may contain the other organization's rows. It also double-submits a create five
+times at once: one record, four 409s, no 500.
