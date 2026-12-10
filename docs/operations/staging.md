@@ -21,9 +21,76 @@ below are owner decisions.
 - **No production data.** Never restore a production backup into staging. Use the demo
   workspace, or provider accounts the owner has authorized for testing.
 
+## Owner setup (before the first deployment)
+
+Owner decision 2026-12-10: staging runs on **a small VM**; **no domain is registered yet**.
+These steps cost money and use the owner's accounts, so the owner does them. Secrets go
+straight into `.env.staging` on the server: never into chat, tickets or the repository.
+
+**A. Domain** (about $10–15 a year)
+
+1. Register a domain for Cairn at any registrar (for example Cloudflare Registrar, Porkbun
+   or Namecheap). Production will later use the bare domain or `app.`; staging uses
+   `staging.<domain>`.
+2. If its DNS is on Cloudflare, keep the staging record **DNS only** (grey cloud), so Caddy
+   can obtain the certificate itself.
+
+**B. Virtual machine** (about $5–25 a month)
+
+1. Create one VM at any provider (Hetzner, DigitalOcean, AWS Lightsail, …): **Ubuntu 24.04
+   LTS, x86-64, 2 vCPU, 4 GB RAM, 40 GB disk or more**, in the region nearest your users. Add
+   your SSH public key while creating it; disable password login.
+2. In the provider's firewall: allow **22** from your own IP address only, and **80** and
+   **443** from anywhere. Nothing else. (Docker-published ports bypass `ufw`, so the
+   provider's firewall is the one that counts; only Caddy publishes ports.)
+3. On the VM, as root or with sudo:
+   ```bash
+   apt update && apt -y upgrade && apt -y install git unattended-upgrades
+   curl -fsSL https://get.docker.com | sh          # Docker Engine + Compose plugin
+   adduser --disabled-password --gecos "" deploy
+   usermod -aG docker deploy
+   mkdir -p /home/deploy/.ssh && cp ~/.ssh/authorized_keys /home/deploy/.ssh/
+   chown -R deploy:deploy /home/deploy/.ssh && chmod 700 /home/deploy/.ssh
+   docker version && docker compose version       # Engine 25+ required
+   ```
+4. Note the VM's public IPv4 (and IPv6, if any).
+
+**C. DNS record**
+
+Add an **A** record `staging` → the VM's IPv4 (and an **AAAA** record → its IPv6, if it has
+one). Check from your computer: `nslookup staging.<domain>` returns the VM's address. Do this
+before the first start: Caddy needs it to get the certificate.
+
+**D. WorkOS (sign-in)**
+
+1. Sign in at workos.com and open the **Staging** environment (keep **Production** for
+   production).
+2. *Authentication*: enable AuthKit (email + password and/or Google).
+3. *Redirects*: add `https://staging.<domain>/api/v1/auth/callback`.
+4. Copy the **Client ID** and **API key** directly into `.env.staging` on the VM
+   (`WORKOS_CLIENT_ID`, `WORKOS_API_KEY`).
+
+**E. Email (SMTP) for alerts**
+
+Pick one, and put its host, port, user and password into the `SMTP_*` values of
+`.env.staging`:
+
+- **A capture sandbox** (for example Mailtrap's sandbox): every alert lands in a test inbox
+  and reaches no one. Best for staging.
+- **A real provider** (for example Postmark, Amazon SES, Resend) with a verified sending
+  domain, if you also want to test delivery. Use a separate sender such as
+  `alerts@staging.<domain>`.
+
+**F. Security contact** (optional for staging, required before production)
+
+When you choose the address, set `SECURITY_CONTACT=mailto:<address>` in `.env.staging` and
+tell Claude the address so `SECURITY.md` can name it.
+
+Then continue with *First deployment* below, logged in as `deploy`.
+
 ## First deployment
 
-On the staging host, as the deploy user, with Docker Engine 24+ and the Compose plugin:
+On the staging host, as the deploy user, with Docker Engine 25+ and the Compose plugin:
 
 ```bash
 # 1. DNS: an A/AAAA record for staging.<your-domain> pointing at this host (owner).
