@@ -23,7 +23,7 @@ from app.auth.deps import DB
 from app.core.config import get_settings
 from app.core.ratelimit import enforce_rate_limit
 from app.directory.models import Project
-from app.integrations import tasks
+from app.integrations import demo, tasks
 from app.integrations.connectors import (
     PROVIDER_NAMES,
     PROVIDER_STATUS,
@@ -404,8 +404,18 @@ async def list_providers(ctx: Reader) -> list[ProviderOut]:
     return out
 
 
+async def _is_demo(db: DB, ctx: OrgContext) -> bool:
+    return (await db.get_one(Organization, ctx.org_id)).is_demo
+
+
 @router.get("/integrations", response_model=list[IntegrationOut])
 async def list_integrations(ctx: Reader, db: DB) -> list[IntegrationOut]:
+    if await _is_demo(db, ctx):
+        # Invented, labelled DEMO, consistent with the demo spend pages; nothing is stored.
+        return [
+            IntegrationOut.model_validate(i)
+            for i in demo.demo_integrations(str(ctx.org_id), _now())
+        ]
     rows = (
         await db.execute(
             select(Integration)
@@ -562,6 +572,11 @@ async def sync_now(
 
 @router.get("/integrations/{integration_id}/runs", response_model=list[SyncRunOut])
 async def list_runs(integration_id: uuid.UUID, ctx: Reader, db: DB) -> list[SyncRunOut]:
+    if await _is_demo(db, ctx):
+        demo_rows = demo.demo_runs(str(ctx.org_id), integration_id, _now())
+        if demo_rows is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Integration not found.")
+        return [SyncRunOut.model_validate(r) for r in demo_rows]
     await _get(db, ctx, integration_id)
     runs = (
         await db.execute(
@@ -659,6 +674,8 @@ async def entity_rows(db: DB, org_id: uuid.UUID) -> list[EntityOut]:
 
 @router.get("/external-entities", response_model=list[EntityOut])
 async def list_entities(ctx: Reader, db: DB) -> list[EntityOut]:
+    if await _is_demo(db, ctx):
+        return [EntityOut.model_validate(e) for e in demo.demo_entities(str(ctx.org_id), _now())]
     return await entity_rows(db, ctx.org_id)
 
 

@@ -244,8 +244,25 @@ describe("Integrations", () => {
       "GET /api/v1/integrations": { status: 200, body: [] },
     });
     renderWithProviders(<App />, { route: "/app/integrations" });
-    expect(await screen.findByText(/cannot connect real providers/)).toBeInTheDocument();
+    expect(await screen.findByText(/cannot connect, sync or change providers/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Admin key/)).not.toBeInTheDocument();
+  });
+
+  it("shows demo integrations labelled and read-only", async () => {
+    mockApi({
+      "GET /api/v1/me": { status: 200, body: ME_DEMO },
+      "GET /api/v1/integrations": {
+        status: 200,
+        body: [{ ...INTEGRATION, name: "OpenAI (demo)" }],
+      },
+      ...ATTRIBUTION,
+    });
+    renderWithProviders(<App />, { route: "/app/integrations" });
+    expect(await screen.findByText("OpenAI · OpenAI (demo)")).toBeInTheDocument();
+    expect(screen.getAllByText("DEMO").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Sync now" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Disconnect" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Connect a provider/ })).not.toBeInTheDocument();
   });
 });
 

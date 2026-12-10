@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { KeyRound, Plus, RefreshCw } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
-import { Chip, StatusChip } from "../../components/chips.tsx";
+import { Chip, EvidenceChip, StatusChip } from "../../components/chips.tsx";
 import { Banner } from "../../components/states.tsx";
 import {
   Button,
@@ -86,8 +86,9 @@ export function Integrations() {
       />
       {isDemo && (
         <Banner kind="demo">
-          The demo workspace shows invented data and cannot connect real providers. Switch to your
-          own organization to connect one.
+          These integrations are invented demo data, consistent with the demo spend pages. The demo
+          workspace cannot connect, sync or change providers; switch to your own organization to
+          connect one.
         </Banner>
       )}
       <ErrorNote error={integrations.error} onRetry={() => void integrations.refetch()} />
@@ -109,9 +110,9 @@ export function Integrations() {
         )
       )}
       {list.map((i) => (
-        <IntegrationPanel key={i.id} integration={i} canWrite={canWrite} />
+        <IntegrationPanel key={i.id} integration={i} canWrite={canWrite && !isDemo} demo={isDemo} />
       ))}
-      {list.length > 0 && <Attribution canWrite={canWrite} />}
+      {list.length > 0 && <Attribution canWrite={canWrite && !isDemo} />}
     </div>
   );
 }
@@ -582,9 +583,11 @@ function formatDate(iso: string): string {
 function IntegrationPanel({
   integration: i,
   canWrite,
+  demo = false,
 }: {
   integration: Integration;
   canWrite: boolean;
+  demo?: boolean;
 }) {
   const qc = useQueryClient();
   const [showRuns, setShowRuns] = useState(false);
@@ -613,6 +616,7 @@ function IntegrationPanel({
       title={
         <span className="flex flex-wrap items-center gap-3">
           <span className="text-base">{label}</span>
+          {demo && <EvidenceChip evidence="demo" />}
           {i.provider_status === "beta" && <BetaChip />}
           <StatusChip status={i.health} />
         </span>
@@ -860,6 +864,17 @@ const KIND_LABEL: Record<EntityKind, string> = {
   api_key: "API key",
 };
 
+const PROVIDER_LABEL: Record<string, string> = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  github_copilot: "GitHub Copilot",
+  cursor: "Cursor",
+  azure_openai: "Azure OpenAI",
+  aws_bedrock: "AWS Bedrock",
+  google_vertex: "Google Vertex AI",
+  google_workspace: "Google Workspace",
+};
+
 function Attribution({ canWrite }: { canWrite: boolean }) {
   const qc = useQueryClient();
   const entities = useQuery({
@@ -912,7 +927,7 @@ function Attribution({ canWrite }: { canWrite: boolean }) {
               )}
             </div>
             <div className="text-xs text-muted">
-              {e.provider === "openai" ? "OpenAI" : "Anthropic"} · {KIND_LABEL[e.kind]}
+              {PROVIDER_LABEL[e.provider] ?? e.provider} · {KIND_LABEL[e.kind]}
             </div>
           </td>
           <td className={`${cell} num text-right`}>{formatAmount(e.spend_30d)}</td>
