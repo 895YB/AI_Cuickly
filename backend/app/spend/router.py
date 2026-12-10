@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 
 from app.audit import service as audit
 from app.auth.deps import DB
+from app.control.demo import demo_budgets
 from app.control.rules import visible_budget
 from app.directory.models import Department, Project, Team
 from app.insights.overview import previous_period, utc_now
@@ -171,6 +172,7 @@ class BudgetOut(BaseModel):
     thresholds: list[int]
     alert_on_forecast: bool
     status: BudgetStatusOut
+    demo: bool = False  # invented demo budget: read-only, never alerts
 
 
 class SummaryOut(BaseModel):
@@ -815,7 +817,17 @@ async def list_budgets(ctx: Reader, db: DB) -> list[BudgetOut]:
             )
         ).scalars()
     )
-    return await _budgets_out(db, ctx, await _visible(db, ctx, budgets), _today())
+    org = await db.get_one(Organization, ctx.org_id)
+    # Demo budgets are organization-wide examples; team leads see only their own teams'.
+    demo_rows = demo_budgets(ctx.org_id) if org.is_demo and ctx.teams is None else []
+    out = await _budgets_out(
+        db, ctx, [d.budget for d in demo_rows] + await _visible(db, ctx, budgets), _today()
+    )
+    labels = {d.budget.id: d.scope_label for d in demo_rows}
+    for b in out:
+        if b.id in labels:
+            b.scope_label, b.demo = labels[b.id], True
+    return out
 
 
 @router.post("/budgets", response_model=BudgetOut, status_code=status.HTTP_201_CREATED)

@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "../../App.tsx";
-import type { AlertRuleItem, AppRegistry, ControlAccess } from "../../lib/api.ts";
+import type { AiApp, AlertRuleItem, AppRegistry, ControlAccess } from "../../lib/api.ts";
 import { ME_OWNER, meWithRole, mockApi } from "../../test/mockApi.ts";
 import { renderWithProviders } from "../../test/render.tsx";
 
@@ -158,6 +158,39 @@ describe("Control", () => {
     await userEvent.click(screen.getByLabelText("Alpha"));
     await userEvent.click(screen.getByRole("button", { name: "Save teams" }));
     expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ team_ids: ["t1"] });
+  });
+
+  it("shows demo apps and team leads read-only beside editable ones", async () => {
+    const demoApp = { ...(REGISTRY.apps[0] as AiApp), id: "d1", name: "Anthropic API", demo: true };
+    const demoLead = {
+      user_id: "d9",
+      email: "support-lead@demo.example",
+      name: "Support Tools lead",
+      teams: [{ id: "dt", name: "Support Tools" }],
+      demo: true,
+    };
+    mockApi({
+      ...routes(),
+      "GET /api/v1/applications": {
+        status: 200,
+        body: { ...REGISTRY, apps: [demoApp, ...REGISTRY.apps] },
+      },
+      "GET /api/v1/control/access": {
+        status: 200,
+        body: { ...ACCESS, team_leads: [...ACCESS.team_leads, demoLead] },
+      },
+    });
+    renderWithProviders(<App />, { route: "/app/control?tab=apps" });
+    const demoRow = (await screen.findByText("Anthropic API")).closest("tr") as HTMLElement;
+    expect(within(demoRow).getByText("DEMO")).toBeInTheDocument();
+    expect(within(demoRow).queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    const realRow = screen.getByText("OpenAI API").closest("tr") as HTMLElement;
+    expect(within(realRow).getByRole("button", { name: "Edit" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("tab", { name: "Access" }));
+    expect(await screen.findByText("Sees Support Tools")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Teams for support-lead@demo.example" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Teams for lead@example.com" })).toBeInTheDocument();
   });
 
   it("gives team leads no organization-wide views and says what they see", async () => {

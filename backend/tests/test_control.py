@@ -392,8 +392,9 @@ async def test_demo_registry_links_providers(login: LoginFn) -> None:
     owner.headers["X-Org-Id"] = demo["id"]
     registry = (await owner.get("/api/v1/applications", params=WINDOW)).json()
     assert registry["evidence"] == "demo"
+    # Demo apps cover the demo subscriptions and two providers; one provider stays unregistered.
     kinds = {s["kind"] for s in registry["unregistered"]}
-    assert kinds == {"provider", "subscription"}
+    assert kinds == {"provider"}
     provider = next(s for s in registry["unregistered"] if s["kind"] == "provider")
     created = await owner.post(
         "/api/v1/applications",

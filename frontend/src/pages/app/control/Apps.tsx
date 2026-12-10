@@ -1,7 +1,7 @@
 /** The AI app registry: a decision per app, linked to the data that shows it in use. */
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { StatusChip, type Status } from "../../../components/chips.tsx";
+import { EvidenceChip, StatusChip, type Status } from "../../../components/chips.tsx";
 import { Empty, ErrorNote, Skeleton } from "../../../components/states.tsx";
 import { Button, Section, Select, Table, TextInput, cell } from "../../../components/ui.tsx";
 import {
@@ -174,7 +174,10 @@ export function Apps() {
             {data.apps.map((a) => (
               <tr key={a.id}>
                 <td className={cell}>
-                  <span className="font-medium">{a.name}</span>
+                  <span className="flex flex-wrap items-center gap-2 font-medium">
+                    {a.name}
+                    {a.demo && <EvidenceChip evidence="demo" />}
+                  </span>
                   <p className="text-xs text-muted">
                     {a.vendor} · {CATEGORY[a.category]}
                   </p>
@@ -200,7 +203,7 @@ export function Apps() {
                   )}
                 </td>
                 <td className={`${cell} text-right whitespace-nowrap`}>
-                  {canWrite && (
+                  {canWrite && !a.demo && (
                     <>
                       <Button size="sm" variant="ghost" onClick={() => setDraft(fromApp(a))}>
                         Edit

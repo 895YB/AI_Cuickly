@@ -1,4 +1,5 @@
 /** Who can do what: the role matrix, and which teams each team lead sees. */
+import { EvidenceChip } from "../../../components/chips.tsx";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Minus } from "lucide-react";
 import { useState } from "react";
@@ -83,7 +84,7 @@ export function Access() {
             No member has the team lead role. Give someone that role in Settings, Members, then
             choose their teams here.
           </p>
-        ) : data.teams.length === 0 ? (
+        ) : data.teams.length === 0 && !data.team_leads.some((l) => l.demo) ? (
           <p className="text-sm text-muted">
             There are no teams yet. Add teams in Settings, Directory first.
           </p>
@@ -125,6 +126,15 @@ function LeadRow({
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["control", "access"] }),
   });
   const name = lead.name ? `${lead.name} (${lead.email})` : lead.email;
+  if (lead.demo)
+    return (
+      <li className="flex flex-col gap-2 py-4">
+        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+          {name} <EvidenceChip evidence="demo" />
+        </p>
+        <p className="text-sm text-muted">Sees {lead.teams.map((t) => t.name).join(", ")}</p>
+      </li>
+    );
   return (
     <li className="flex flex-col gap-2 py-4">
       <p className="text-sm font-medium">{name}</p>

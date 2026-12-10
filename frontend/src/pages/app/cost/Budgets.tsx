@@ -112,7 +112,7 @@ export function Budgets({ evidence }: { evidence: "measured" | "demo" }) {
               <li key={b.id} className="grid grid-cols-1 gap-3 py-4 lg:grid-cols-[1fr_1.2fr_auto]">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 font-medium">
-                    {b.name} {chip}
+                    {b.name} {b.demo && chip}
                   </div>
                   <div className="text-xs text-muted">
                     {b.scope_label} · {b.period === "monthly" ? "Monthly" : "Quarterly"},{" "}
@@ -140,7 +140,7 @@ export function Budgets({ evidence }: { evidence: "measured" | "demo" }) {
                     {b.alert_on_forecast ? " and when the forecast runs over" : ""}
                   </div>
                 </div>
-                {canWrite && (
+                {canWrite && !b.demo && (
                   <div className="flex items-start gap-1">
                     <Button
                       size="sm"

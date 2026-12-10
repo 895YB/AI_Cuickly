@@ -431,6 +431,8 @@ export type SpendBudget = {
   amount: string;
   thresholds: number[];
   alert_on_forecast: boolean;
+  /** Invented demo-workspace budget: shown read-only. */
+  demo?: boolean;
   status: {
     period_start: string;
     period_end: string;
@@ -683,6 +685,8 @@ export type AiApp = {
   decided_at: string | null;
   sources: AppSource[];
   spend: string | null;
+  /** Invented demo-workspace app: shown read-only. */
+  demo?: boolean;
 };
 export type AppRegistry = {
   evidence: "measured" | "demo";
@@ -707,7 +711,14 @@ export type AlertRuleItem = {
 export type TeamRef = { id: string; name: string };
 export type ControlAccess = {
   roles: { role: Role; description: string; permissions: string[] }[];
-  team_leads: { user_id: string; email: string; name: string | null; teams: TeamRef[] }[];
+  team_leads: {
+    user_id: string;
+    email: string;
+    name: string | null;
+    teams: TeamRef[];
+    /** Invented demo-workspace team lead: shown read-only. */
+    demo?: boolean;
+  }[];
   teams: TeamRef[];
 };
 

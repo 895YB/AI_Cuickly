@@ -18,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from app.audit import service as audit
 from app.auth.deps import DB
 from app.auth.models import User
+from app.control.demo import demo_apps, demo_team_leads
 from app.control.models import (
     APP_CATEGORIES,
     APP_STATUSES,
@@ -97,6 +98,7 @@ class AppOut(BaseModel):
     decided_at: datetime | None
     sources: list[SourceOut]
     spend: str | None
+    demo: bool = False  # invented demo row: read-only
 
 
 class RegistryOut(BaseModel):
@@ -198,6 +200,38 @@ async def list_apps(ctx: Reader, db: DB, start: Start, end: End) -> RegistryOut:
                 spend=money(total),
             )
         )
+    if org.is_demo:
+        for d in demo_apps(today):
+            outs, total = [], Decimal(0)
+            for kind, ref in d.sources:
+                taken.add((kind, ref))
+                o, spend = source_out(kind, ref)
+                outs.append(o)
+                total += spend
+            apps.append(
+                AppOut(
+                    id=d.id,
+                    name=d.name,
+                    vendor=d.vendor,
+                    category=d.category,
+                    status=d.status,
+                    owner_team_id=None,
+                    owner_team=d.owner_team,
+                    url=None,
+                    notes=d.notes,
+                    review_by=d.review_by,
+                    review_overdue=d.review_by is not None
+                    and d.review_by < today
+                    and d.status == "under_review",
+                    decision_note=d.decision_note,
+                    decided_by=d.decided_by,
+                    decided_at=d.decided_at,
+                    sources=outs,
+                    spend=money(total),
+                    demo=True,
+                )
+            )
+        apps.sort(key=lambda a: a.name.lower())
     unregistered = [
         source_out(kind, ref)[0] for (kind, ref) in available if (kind, ref) not in taken
     ]
@@ -224,12 +258,18 @@ async def _check(db: DB, ctx: OrgContext, body: AppIn) -> None:
     available = await _available(db, org, ledger, today)
     if org.is_demo:  # every demo provider, not just today's
         available |= {("provider", p): p for p in ("OpenAI", "Anthropic", "Google")}
+    demo_rows = demo_apps(today) if org.is_demo else []
+    claimed = {src for d in demo_rows for src in d.sources}
+    if any(d.name.lower() == body.name.strip().lower() for d in demo_rows):
+        raise HTTPException(status.HTTP_409_CONFLICT, "A demo app already has this name.")
     seen = set()
     for s in body.sources:
         key = (s.kind, s.ref)
         if key in seen:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "A source is listed twice.")
         seen.add(key)
+        if key in claimed:
+            raise HTTPException(status.HTTP_409_CONFLICT, f"{s.ref} already belongs to a demo app.")
         if key not in available:
             raise HTTPException(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -471,6 +511,7 @@ class TeamLeadOut(BaseModel):
     email: str
     name: str | None
     teams: list[TeamRef]
+    demo: bool = False  # invented demo team lead: read-only
 
 
 class AccessOut(BaseModel):
@@ -496,6 +537,21 @@ async def access(ctx: MemberReader, db: DB) -> AccessOut:
         select(TeamScope.user_id, TeamScope.team_id).where(TeamScope.org_id == ctx.org_id)
     ):
         scopes.setdefault(user_id, []).append(team_id)
+    org = await db.get_one(Organization, ctx.org_id)
+    demo_leads = (
+        [
+            TeamLeadOut(
+                user_id=d.user_id,
+                email=d.email,
+                name=d.name,
+                teams=[TeamRef(id=i, name=n) for i, n in d.teams],
+                demo=True,
+            )
+            for d in demo_team_leads()
+        ]
+        if org.is_demo
+        else []
+    )
     leads = await db.execute(
         select(User.id, User.email, User.name)
         .join(Membership, Membership.user_id == User.id)
@@ -522,7 +578,8 @@ async def access(ctx: MemberReader, db: DB) -> AccessOut:
                 ),
             )
             for uid, email, name in leads
-        ],
+        ]
+        + demo_leads,
         teams=[TeamRef(id=k, name=v) for k, v in teams.items()],
     )
 
