@@ -76,6 +76,17 @@ async def enforce_rate_limit(request: Request, bucket: str, limit: int, window_s
         )
 
 
+async def enforce_total_limit(bucket: str, limit: int, window_s: int) -> None:
+    """One limit for all clients together, whatever address they claim to come from."""
+    count = await _hit(f"rl:{bucket}:all", window_s)
+    if count is not None and count > limit:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "The demo is busy. Try again shortly.",
+            headers={"Retry-After": "300"},
+        )
+
+
 async def api_limit_exceeded(session_token: str, limit: int) -> bool:
     """True when this session has made more than `limit` API requests this minute."""
     if limit <= 0 or not session_token:

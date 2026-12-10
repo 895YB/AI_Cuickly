@@ -113,5 +113,27 @@ def purge_expired() -> dict[str, int]:
     return counts
 
 
+async def _purge_guests() -> dict[str, int]:
+    async with _session() as db:
+        orgs, users = (
+            await db.execute(
+                text("SELECT organizations, users FROM cairn_purge_guests(:hours)"),
+                {"hours": get_settings().demo_guest_ttl_hours},
+            )
+        ).one()
+        await db.commit()
+    return {"organizations": int(orgs), "users": int(users)}
+
+
+@celery_app.task(name="cairn.purge_guests")  # type: ignore[untyped-decorator]
+def purge_guests() -> dict[str, int]:
+    """Hourly: public-demo guest accounts older than DEMO_GUEST_TTL_HOURS, with their demo
+    workspaces. Does nothing on a deployment without guests."""
+    counts = asyncio.run(_purge_guests())
+    if counts["users"] or counts["organizations"]:
+        log.info("guests.purged", **counts)
+    return counts
+
+
 def enqueue_sync(org_id: uuid.UUID, integration_id: uuid.UUID, trigger: str) -> None:
     sync_integration.delay(str(org_id), str(integration_id), trigger)

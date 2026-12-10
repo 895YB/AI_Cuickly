@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { Button, ErrorNote, Loading, TextInput } from "../components/ui.tsx";
-import { api } from "../lib/api.ts";
+import { api, setOrgId } from "../lib/api.ts";
+import { authConfigQuery } from "../lib/authConfig.ts";
 import { useSession } from "../lib/sessionContext.ts";
 
 function safeReturn(value: string | null): string {
@@ -13,10 +14,7 @@ export function Login() {
   const [params] = useSearchParams();
   const returnTo = safeReturn(params.get("return_to"));
   const session = useSession();
-  const config = useQuery({
-    queryKey: ["auth-config"],
-    queryFn: () => api<{ provider: "workos" | "dev" }>("/api/v1/auth/config", { org: false }),
-  });
+  const config = useQuery(authConfigQuery);
 
   if (session.me) return <Navigate to={returnTo} replace />;
 
@@ -24,7 +22,9 @@ export function Login() {
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-8 px-6">
       <div>
         <p className="text-xs tracking-[0.08em] text-muted uppercase">Cairn</p>
-        <h1 className="mt-2 font-display text-4xl">Sign in</h1>
+        <h1 className="mt-2 font-display text-4xl">
+          {config.data?.provider === "guest" ? "Live demo" : "Sign in"}
+        </h1>
       </div>
       {config.isPending && <Loading />}
       <ErrorNote error={config.error} />
@@ -40,7 +40,40 @@ export function Login() {
         </Button>
       )}
       {config.data?.provider === "dev" && <DevLogin returnTo={returnTo} />}
+      {config.data?.provider === "guest" && <GuestLogin hours={config.data.guest_ttl_hours ?? 4} />}
     </main>
+  );
+}
+
+/** Public demo: one click, no sign-up; a private workspace of labelled sample data. */
+function GuestLogin({ hours }: { hours: number }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const start = useMutation({
+    mutationFn: () => api<{ org_id: string }>("/api/v1/auth/guest", { method: "POST", org: false }),
+    onSuccess: async (guest) => {
+      setOrgId(guest.org_id);
+      await queryClient.invalidateQueries({ queryKey: ["me"] });
+      navigate("/app/overview", { replace: true });
+    },
+  });
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-muted">
+        Explore Cairn with a private demo workspace. Every figure is invented sample data, labelled
+        DEMO, in US dollars. No sign-up, and no real provider can be connected. Your workspace and
+        this temporary account are deleted after {hours} hours.
+      </p>
+      <ErrorNote error={start.error} />
+      <Button
+        variant="primary"
+        className="justify-center"
+        disabled={start.isPending}
+        onClick={() => start.mutate()}
+      >
+        {start.isPending ? "Preparing your workspace…" : "Explore the live demo"}
+      </Button>
+    </div>
   );
 }
 

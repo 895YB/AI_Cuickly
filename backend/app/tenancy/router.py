@@ -124,8 +124,15 @@ def _invitation_out(inv: Invitation) -> InvitationOut:
 
 
 @router.post("/orgs", response_model=OrgOut, status_code=status.HTTP_201_CREATED)
-async def create_org(body: OrgCreate, auth: CurrentAuth, db: DB, request: Request) -> OrgOut:
-    return await _create_org(db, auth, request, body.name.strip(), is_demo=False)
+async def create_org(
+    body: OrgCreate, auth: CurrentAuth, db: DB, request: Request, settings: SettingsDep
+) -> OrgOut:
+    if settings.auth_provider == "guest":
+        # The public demo holds demo workspaces only, so no customer data can ever land there.
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "The public demo cannot create organizations."
+        )
+    return await create_organization(db, auth.user.id, request, body.name.strip(), is_demo=False)
 
 
 DEMO_ORG_NAME = "Demo workspace"
@@ -157,12 +164,13 @@ async def create_demo_org(
             is_demo=True,
         )
     response.status_code = status.HTTP_201_CREATED
-    return await _create_org(db, auth, request, DEMO_ORG_NAME, is_demo=True)
+    return await create_organization(db, auth.user.id, request, DEMO_ORG_NAME, is_demo=True)
 
 
-async def _create_org(
-    db: DB, auth: CurrentAuth, request: Request, name: str, *, is_demo: bool
+async def create_organization(
+    db: DB, user_id: uuid.UUID, request: Request, name: str, *, is_demo: bool
 ) -> OrgOut:
+    """Create an organization owned by the user, and commit."""
     org_id = uuid.uuid4()
     # The new organization becomes the tenant context so RLS allows inserting its rows.
     await set_context(db, org_id=org_id)
@@ -176,11 +184,11 @@ async def _create_org(
             await db.rollback()
     else:  # pragma: no cover - three random slug collisions in a row
         raise HTTPException(status.HTTP_409_CONFLICT, "Could not allocate a unique slug.")
-    db.add(Membership(org_id=org_id, user_id=auth.user.id, role=Role.OWNER))
+    db.add(Membership(org_id=org_id, user_id=user_id, role=Role.OWNER))
     audit.record(
         db,
         org_id=org_id,
-        actor_user_id=auth.user.id,
+        actor_user_id=user_id,
         action="org.created",
         target_type="organization",
         target_id=org_id,

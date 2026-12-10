@@ -59,6 +59,7 @@ check "API metadata"                 200 https://localhost/api/v1/meta
 check "API requires sign-in"         401 https://localhost/api/v1/me
 check "dev sign-in is off"           404 https://localhost/api/v1/auth/dev-login -X POST   -H "Origin: https://localhost" -H "Content-Type: application/json" -d '{"email":"smoke@example.com"}'
 check "interactive API docs are off" 404 https://localhost/api/docs
+check "demo guest sign-in is off"     404 https://localhost/api/v1/auth/guest -X POST -H "Origin: https://localhost"
 check "security.txt"                 200 https://localhost/.well-known/security.txt
 check "HTTP redirects to HTTPS"      308 http://localhost/app
 asset=$(curl -sk https://localhost/app.html | grep -o '/assets/index-[A-Za-z0-9_-]*\.js' | head -1)

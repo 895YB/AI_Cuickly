@@ -18,6 +18,9 @@ class User(TimestampMixin, Base):
     name: Mapped[str | None] = mapped_column(String(200))
     workos_user_id: Mapped[str | None] = mapped_column(String(100), unique=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # A public-demo guest (AUTH_PROVIDER=guest): deleted with its demo workspace after
+    # DEMO_GUEST_TTL_HOURS by cairn_purge_guests() (migration 0012).
+    is_guest: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
 
 
 class UserSession(TimestampMixin, Base):

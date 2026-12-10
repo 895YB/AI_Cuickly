@@ -137,7 +137,7 @@ async def readyz(
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
         failed = {name: r.detail for name, r in by_name.items() if r.status == "fail"}
         log.warning("readiness_failed", checks=failed)
-        if settings.is_production:
+        if settings.is_public:
             by_name = {name: r.model_copy(update={"detail": None}) for name, r in by_name.items()}
     return ReadinessResponse(status="ready" if ready else "not_ready", checks=by_name)
 

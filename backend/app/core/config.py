@@ -22,7 +22,9 @@ class Settings(BaseSettings):
 
     app_name: str = "cairn-api"
     app_version: str = "0.1.0"
-    app_env: Literal["local", "test", "staging", "production"] = "local"
+    # "demo" is the public demo deployment (docs/operations/demo-deployment.md): guest access
+    # only, every organization is a demo workspace, nothing is real customer data.
+    app_env: Literal["local", "test", "staging", "production", "demo"] = "local"
     log_level: str = "INFO"
     log_json: bool = False
 
@@ -41,9 +43,11 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:5173"
 
     # --- Authentication ---
-    # "workos" in every shared environment. "dev" is a password-less login for local
-    # development and tests only; it is refused anywhere else (see validator below).
-    auth_provider: Literal["workos", "dev"] = "dev"
+    # "workos" in staging and production. "dev" is a password-less login for local
+    # development and tests only. "guest" is the public demo's only sign-in: one click gives
+    # a temporary account with its own demo workspace. Each is refused outside its
+    # environments (see validator below).
+    auth_provider: Literal["workos", "dev", "guest"] = "dev"
     workos_client_id: str | None = None
     workos_api_key: SecretStr | None = None
     workos_redirect_uri: str = "http://localhost:5173/api/v1/auth/callback"
@@ -52,6 +56,13 @@ class Settings(BaseSettings):
     session_ttl_hours: int = 24 * 7
     cookie_secure: bool = False
     invitation_ttl_days: int = 7
+    # Public demo (AUTH_PROVIDER=guest): a guest account, its session and its demo workspace
+    # last this many hours; an hourly job then deletes them.
+    demo_guest_ttl_hours: int = Field(default=4, ge=1, le=72)
+    # New guest accounts allowed per hour from one IP address, and in total. The total does
+    # not depend on the client address, so it still holds if that address is forged.
+    demo_guest_limit_per_ip_per_hour: int = Field(default=10, ge=1)
+    demo_guest_limit_per_hour: int = Field(default=300, ge=1)
     # Requests per minute for one signed-in session across the API (0 disables).
     api_rate_limit_per_minute: int = Field(default=600, ge=0)
     # Largest request body the API accepts. File imports have their own, smaller limits.
@@ -136,6 +147,17 @@ class Settings(BaseSettings):
             return None
         return value
 
+    @field_validator("database_url", "migration_database_url", mode="before")
+    @classmethod
+    def _async_driver(cls, value: object) -> object:
+        """Managed databases (Render, Heroku-style) hand out postgres:// or postgresql://
+        URLs; the app always talks to Postgres through asyncpg."""
+        if isinstance(value, str):
+            for prefix in ("postgres://", "postgresql://"):
+                if value.startswith(prefix):
+                    return "postgresql+asyncpg://" + value[len(prefix) :]
+        return value
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
@@ -145,22 +167,33 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _guard_shared_environments(self) -> "Settings":
-        if self.app_env in ("staging", "production"):
-            if self.auth_provider != "workos":
-                raise ValueError("AUTH_PROVIDER=dev is only allowed in local and test")
+        if self.app_env in ("staging", "production") and self.auth_provider != "workos":
+            raise ValueError(
+                f"AUTH_PROVIDER={self.auth_provider} is not allowed in {self.app_env}: use workos"
+            )
+        if self.app_env == "demo" and self.auth_provider != "guest":
+            raise ValueError("APP_ENV=demo signs visitors in as guests only: AUTH_PROVIDER=guest")
+        if self.auth_provider == "guest" and self.app_env not in ("demo", "local", "test"):
+            raise ValueError("AUTH_PROVIDER=guest is only allowed in the public demo")
+        if self.app_env in ("staging", "production", "demo"):
             if self.session_secret.get_secret_value() == DEV_SESSION_SECRET:
                 raise ValueError("SESSION_SECRET must be set in staging and production")
             if len(self.session_secret.get_secret_value()) < 32:
                 raise ValueError("SESSION_SECRET must be at least 32 characters")
             if not self.cookie_secure:
                 raise ValueError("COOKIE_SECURE must be true in staging and production")
-            if self.credentials_master_key is None:
+            # The demo stores no provider credentials: its organizations cannot connect one.
+            if self.credentials_master_key is None and self.app_env != "demo":
                 raise ValueError("CREDENTIALS_MASTER_KEY must be set in staging and production")
             # Cookies are Secure and credentialed CORS is on: every browser-facing URL must be
             # HTTPS, and a wildcard origin would let any site make signed-in requests.
             for name, url in (
                 ("FRONTEND_URL", self.frontend_url),
-                ("WORKOS_REDIRECT_URI", self.workos_redirect_uri),
+                *(
+                    (("WORKOS_REDIRECT_URI", self.workos_redirect_uri),)
+                    if self.auth_provider == "workos"
+                    else ()
+                ),
                 *(("CORS_ORIGINS", origin) for origin in self.cors_origins),
             ):
                 if not url.startswith("https://"):
@@ -192,6 +225,11 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"
+
+    @property
+    def is_public(self) -> bool:
+        """Open to the internet without an invitation: hide API docs and failure details."""
+        return self.app_env in ("production", "demo")
 
     @property
     def allowed_origins(self) -> set[str]:

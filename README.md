@@ -97,7 +97,7 @@ docs/adr/           architecture decision records (0003: auth and tenancy; 0004:
 docs/integrations.md  connecting OpenAI and Anthropic, and checking the numbers
 docs/testing.md     unit, end-to-end and load tests; coverage floors
 docs/security/      threat model, pen-test brief, scans, dependency locks
-docs/operations/    deployment, staging, environment variables, migrations, backup/restore, monitoring, incidents, release checklist
+docs/operations/    deployment, staging, public demo, environment variables, migrations, backup/restore, monitoring, incidents, release checklist
 docs/legal/         data handling facts; privacy policy draft; terms and DPA outlines (not reviewed, not published)
 loadtest/           k6 load test and baseline
 docker-compose.yml  local stack: postgres, redis, migrate, api, worker, beat, web
@@ -230,6 +230,9 @@ docker compose --env-file .env.production -f docker-compose.prod.yml up -d --bui
 ```
 
 Staging uses the same file with `.env.staging` on its own host ([staging](docs/operations/staging.md)).
+A public demo with one-click guest access (sample data only) is configured for Vercel + Render in
+`frontend/vercel.json` and `render.yaml` ([demo deployment](docs/operations/demo-deployment.md));
+`infra/smoke/demo-smoke.sh` rehearses it locally.
 The API refuses to start with unsafe production settings. `infra/smoke/prod-smoke.sh` runs the
 whole production stack locally with throwaway settings and checks it (CI runs it too). Guides:
 [deployment](docs/operations/deployment.md), [environment variables](docs/operations/environment.md),

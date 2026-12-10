@@ -81,3 +81,14 @@ provider.
     structured log line `org.deleted` (organization and user IDs). Keep application logs in a
     log service if you need that record beyond the host's log rotation. Backups still hold the
     data until they expire (`BACKUP_RETENTION_DAYS`).
+11. **The public demo has an unauthenticated sign-in** (`APP_ENV=demo`, ADR 0015). Anyone can
+    create a temporary guest with its own demo workspace. This is bounded in four ways:
+    - demo data only, and no real organizations or provider connections;
+    - row-level security, as everywhere else;
+    - deletion after `DEMO_GUEST_TTL_HOURS`;
+    - limits of 10 new guests per address and 300 in total per hour.
+
+    The Render API hostname is reachable directly, bypassing Vercel, so the per-address limit
+    can be dodged with a forged `X-Forwarded-For`; the total cap cannot. The demo is a separate
+    deployment with its own database and secrets. Guest access is refused by configuration in
+    staging and production.

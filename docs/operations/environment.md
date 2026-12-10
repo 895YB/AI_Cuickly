@@ -19,7 +19,7 @@ API **refuses to start** when a row marked *enforced* is wrong.
 
 | Variable | Required | Default | Notes |
 |---|---|---|---|
-| `APP_ENV` | yes | `local` | `production` or `staging` turns on every guard below. |
+| `APP_ENV` | yes | `local` | `production` or `staging` turns on every guard below. `demo` is the public demo ([demo-deployment](demo-deployment.md)): the same guards, guest sign-in only, no vault key needed. |
 | `LOG_LEVEL` | no | `INFO` | |
 | `LOG_JSON` | yes in prod | `false` | `true`: one JSON object per line. |
 | `FRONTEND_URL` | yes | | *Enforced:* `https://`. Used for redirects and invitation links. |
@@ -32,13 +32,16 @@ API **refuses to start** when a row marked *enforced* is wrong.
 
 | Variable | Required | Notes |
 |---|---|---|
-| `AUTH_PROVIDER` | yes | *Enforced:* `workos` (development sign-in is refused). |
+| `AUTH_PROVIDER` | yes | *Enforced:* `workos` (development sign-in and guest access are refused). `guest` only with `APP_ENV=demo`. |
 | `WORKOS_CLIENT_ID`, `WORKOS_API_KEY` | yes | From the WorkOS **production** environment. |
 | `WORKOS_REDIRECT_URI` | yes | `https://DOMAIN/api/v1/auth/callback`. *Enforced:* `https://`. |
 | `SESSION_SECRET` | yes | *Enforced:* set, 32+ characters. 48 random bytes recommended. |
 | `COOKIE_SECURE` | yes | *Enforced:* `true`. Also turns on HSTS from the API. |
 | `SESSION_TTL_HOURS` | no | Default 168 (7 days). |
 | `INVITATION_TTL_DAYS` | no | Default 7. |
+| `DEMO_GUEST_TTL_HOURS` | demo only | Default 4 (1–72). A guest, its session and its workspace are deleted after this (hourly `cairn.purge_guests`). |
+| `DEMO_GUEST_LIMIT_PER_IP_PER_HOUR` | demo only | Default 10. New guests from one address. |
+| `DEMO_GUEST_LIMIT_PER_HOUR` | demo only | Default 300. New guests in total, whatever address they claim. |
 
 ## Credential vault
 

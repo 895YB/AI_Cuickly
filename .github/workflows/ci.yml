@@ -191,10 +191,13 @@ jobs:
 
   # The production stack (docker-compose.prod.yml) on the runner with DOMAIN=localhost:
   # HTTPS via Caddy, security headers, no dev sign-in or docs, worker round trip, and a
-  # backup restored into a scratch database (infra/smoke/prod-smoke.sh).
+  # backup restored into a scratch database (infra/smoke/prod-smoke.sh). Then the same
+  # images as the public demo (APP_ENV=demo): guest access, isolation, limits, sample data
+  # in USD, the guest purge under the real roles (infra/smoke/demo-smoke.sh).
   prod-smoke:
     runs-on: ubuntu-latest
     needs: [docker]
     steps:
       - uses: actions/checkout@v4
       - run: bash infra/smoke/prod-smoke.sh
+      - run: bash infra/smoke/demo-smoke.sh

@@ -20,6 +20,7 @@ PUBLIC = {
     ("GET", "/api/v1/auth/login"),
     ("GET", "/api/v1/auth/callback"),
     ("POST", "/api/v1/auth/dev-login"),
+    ("POST", "/api/v1/auth/guest"),  # public demo only (AUTH_PROVIDER=guest); 404 elsewhere
     ("POST", "/api/v1/auth/logout"),
     ("POST", "/api/v1/invitations/lookup"),
     ("POST", "/api/v1/demo-requests"),

@@ -18,10 +18,11 @@ from app.auth.workos import WorkOSClient, WorkOSError, WorkOSUser
 from app.core.config import Settings, get_settings
 from app.core.db import set_context
 from app.core.logging import get_logger
-from app.core.ratelimit import enforce_rate_limit
+from app.core.ratelimit import enforce_rate_limit, enforce_total_limit
 from app.core.security import sign, unsign
 from app.tenancy.models import Membership, Organization
 from app.tenancy.permissions import Role
+from app.tenancy.router import DEMO_ORG_NAME, create_organization
 
 router = APIRouter(prefix="/api/v1", tags=["auth"])
 log = get_logger("auth")
@@ -47,7 +48,14 @@ def safe_return_path(value: str | None) -> str:
 
 
 class AuthConfig(BaseModel):
-    provider: Literal["workos", "dev"]
+    provider: Literal["workos", "dev", "guest"]
+    # Public demo only: how long a guest workspace lasts.
+    guest_ttl_hours: int | None = None
+
+
+class GuestOut(BaseModel):
+    org_id: str
+    expires_in_hours: int
 
 
 class DevLoginRequest(BaseModel):
@@ -95,7 +103,37 @@ async def _find_or_create_user(
 
 @router.get("/auth/config", response_model=AuthConfig)
 async def auth_config(settings: SettingsDep) -> AuthConfig:
-    return AuthConfig(provider=settings.auth_provider)
+    guest = settings.auth_provider == "guest"
+    return AuthConfig(
+        provider=settings.auth_provider,
+        guest_ttl_hours=settings.demo_guest_ttl_hours if guest else None,
+    )
+
+
+@router.post("/auth/guest", response_model=GuestOut, status_code=status.HTTP_201_CREATED)
+async def guest_login(
+    request: Request, response: Response, db: DB, settings: SettingsDep
+) -> GuestOut:
+    """Public demo: a temporary account that owns one demo workspace of labelled sample data.
+    No email, no password. The account, its session and its workspace are deleted after
+    DEMO_GUEST_TTL_HOURS (cairn.purge_guests). Guests cannot create real organizations or
+    connect providers, and see no one else's workspace."""
+    if settings.auth_provider != "guest":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found.")
+    await enforce_rate_limit(request, "guest", settings.demo_guest_limit_per_ip_per_hour, 3600)
+    await enforce_total_limit("guest", settings.demo_guest_limit_per_hour, 3600)
+    user = User(
+        email=f"guest-{secrets.token_hex(8)}@guest.invalid", name="Demo guest", is_guest=True
+    )
+    db.add(user)
+    await db.flush()
+    org = await create_organization(db, user.id, request, DEMO_ORG_NAME, is_demo=True)
+    ttl = settings.demo_guest_ttl_hours
+    token = await create_session(db, user, request, settings, ttl_hours=ttl)
+    await db.commit()
+    set_session_cookie(response, token, settings, ttl_hours=ttl)
+    log.info("guest.created", user_id=str(user.id), org_id=org.id)
+    return GuestOut(org_id=org.id, expires_in_hours=ttl)
 
 
 @router.get("/auth/login")

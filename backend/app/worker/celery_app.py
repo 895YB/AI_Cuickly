@@ -49,6 +49,8 @@ celery_app.conf.update(
         "sync-due": {"task": "cairn.sync_due", "schedule": 900.0},
         # Deletes data past its retention period (app/integrations/tasks.py: purge_expired).
         "purge-expired": {"task": "cairn.purge_expired", "schedule": crontab(hour=3, minute=30)},
+        # Public demo: deletes expired guest accounts and their workspaces (purge_guests).
+        "purge-guests": {"task": "cairn.purge_guests", "schedule": crontab(minute=15)},
     },
 )
 

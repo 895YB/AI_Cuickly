@@ -50,6 +50,49 @@ describe("sign-in and guards", () => {
     expect(screen.queryByLabelText("Work email")).not.toBeInTheDocument();
   });
 
+  it("public demo: one click opens a private demo workspace", async () => {
+    let signedIn = false;
+    const demoMe = {
+      ...ME_OWNER,
+      email: "guest-1a2b@guest.invalid",
+      memberships: [{ ...ME_OWNER.memberships[0], org_id: "demo-1", is_demo: true }],
+    };
+    const calls = mockApi({
+      "GET /api/v1/me": () =>
+        signedIn ? { status: 200, body: demoMe } : { status: 401, body: {} },
+      "GET /api/v1/auth/config": {
+        status: 200,
+        body: { provider: "guest", guest_ttl_hours: 4 },
+      },
+      "POST /api/v1/auth/guest": () => {
+        signedIn = true;
+        return { status: 201, body: { org_id: "demo-1", expires_in_hours: 4 } };
+      },
+      "GET /api/v1/overview": { status: 200, body: NO_DATA },
+    });
+    renderWithProviders(<App />, { route: "/login" });
+    expect(await screen.findByRole("heading", { name: "Live demo" })).toBeInTheDocument();
+    expect(screen.getByText(/deleted after 4 hours/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Work email")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Explore the live demo" }));
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    expect(calls.find((c) => c.path === "/api/v1/auth/guest")?.headers["X-Org-Id"]).toBeUndefined();
+    const overview = calls.find((c) => c.path.startsWith("/api/v1/overview"));
+    expect(overview?.headers["X-Org-Id"]).toBe("demo-1");
+  });
+
+  it("public demo: a guest without a workspace can open a new one, never a real organization", async () => {
+    mockApi({
+      "GET /api/v1/me": { status: 200, body: { ...ME_OWNER, memberships: [] } },
+      "GET /api/v1/auth/config": { status: 200, body: { provider: "guest", guest_ttl_hours: 4 } },
+    });
+    renderWithProviders(<App />, { route: "/app" });
+    expect(
+      await screen.findByRole("button", { name: "Open a demo workspace" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Organization name")).not.toBeInTheDocument();
+  });
+
   it("sends users without an organization to onboarding", async () => {
     mockApi({ "GET /api/v1/me": { status: 200, body: { ...ME_OWNER, memberships: [] } } });
     renderWithProviders(<App />, { route: "/app" });

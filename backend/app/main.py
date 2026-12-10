@@ -73,8 +73,8 @@ def create_app() -> FastAPI:
         title="Cairn API",
         version=settings.app_version,
         openapi_url="/api/v1/openapi.json",
-        # Interactive docs are off in production; the OpenAPI JSON stays available.
-        docs_url=None if settings.is_production else "/api/docs",
+        # Interactive docs are off in production and the public demo; the OpenAPI JSON stays.
+        docs_url=None if settings.is_public else "/api/docs",
         redoc_url=None,
         lifespan=lifespan,
     )
