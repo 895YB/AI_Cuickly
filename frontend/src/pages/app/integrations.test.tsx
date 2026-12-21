@@ -160,7 +160,7 @@ describe("Integrations", () => {
     );
     expect(within(select).getByRole("option", { name: "OpenAI" })).toBeInTheDocument();
     await userEvent.selectOptions(select, "azure_openai");
-    expect(screen.getByText(/Beta: not yet tested on a real account/)).toBeInTheDocument();
+    expect(screen.getByText(/Beta: not yet validated on a real account/)).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Directory (tenant) ID"), "tenant-1");
     await userEvent.type(screen.getByLabelText("Application (client) ID"), "client-1");
     await userEvent.type(screen.getByLabelText("Scope"), "subscriptions/sub-1");

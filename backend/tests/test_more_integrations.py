@@ -340,7 +340,8 @@ async def test_create_checks_provider_settings(login: LoginFn, no_enqueue: None)
     providers = {
         p["provider"]: p for p in (await owner.get("/api/v1/integrations/providers")).json()
     }
-    assert providers["openai"]["status"] == "available" and providers["cursor"]["status"] == "beta"
+    # Nothing is validated on a real account with non-zero spend yet, so every connector is beta.
+    assert {p["status"] for p in providers.values()} == {"beta"}
     assert providers["aws_bedrock"]["setup"]["external_id"].startswith("cairn-")
 
 

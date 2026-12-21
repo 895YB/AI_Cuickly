@@ -2,6 +2,10 @@
 
 OpenAI and Anthropic are read for spend; GitHub Copilot is read for seats and adoption.
 
+Every connector is **Beta** for now. OpenAI and Anthropic were connected to real accounts and
+reconciled, but those accounts had $0 spend; each becomes *Available* once a month of non-zero
+spend reconciles within ±0.5% ([validation](integrations/validation.md)).
+
 Phase 11 connectors each have their own page. They are **Beta**: built from the provider's current documentation and
 tested against fakes that follow it, but not yet against a real account. Each page lists what to confirm on the first
 live test.

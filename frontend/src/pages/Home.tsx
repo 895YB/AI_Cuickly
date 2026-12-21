@@ -21,11 +21,11 @@ const SLIPS = [
   { name: "Expense reports", line: "ChatGPT Plus · reimbursed", r: "1.5deg" },
 ];
 
-// "Available": tested against a real account. "Beta": built from the provider's documentation,
-// not yet tested against a real account. Keep in step with PROVIDER_STATUS in the backend.
+// "Available": validated on a real account (totals match its billed spend, or seats / directory
+// match its console). "Beta": not yet. Keep in step with PROVIDER_STATUS in the backend.
 const INTEGRATIONS: [string, "Available" | "Beta" | "Planned"][] = [
-  ["OpenAI", "Available"],
-  ["Anthropic", "Available"],
+  ["OpenAI", "Beta"],
+  ["Anthropic", "Beta"],
   ["GitHub Copilot", "Beta"],
   ["Cursor", "Beta"],
   ["Azure OpenAI", "Beta"],
@@ -338,9 +338,9 @@ export function Home() {
             </ol>
             <h3 className="mt-14 text-sm font-medium">Integrations</h3>
             <p className="mt-1 text-sm text-muted">
-              Cairn is pre-release. A connector is marked available only after it has been tested
-              against a real account. Beta connectors are built from the provider's documentation
-              and are waiting for that test.
+              Cairn is pre-release. A connector is marked available only after it has been validated
+              on a real account, with its totals matching that account's billed spend. Beta
+              connectors are built from the provider's documentation and are waiting for that check.
             </p>
             <ul className="mt-5 grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
               {INTEGRATIONS.map(([name, status]) => (

@@ -3,7 +3,7 @@
 > *Know what every AI dollar buys.* One attributed, explainable USD ledger of spend across AI providers, models, seats and teams.
 > "Cairn" is a working codename (see `docs/phase-1/01-product-strategy.md` §9).
 
-**Status:** All 13 phases are approved. Phase 13 (production readiness) approved 2026-12-10: the production configuration, hardening and runbooks are in the repository and pass every automated check, but **Cairn is not deployed anywhere** (neither production, staging nor the public demo in `docs/operations/demo-deployment.md`), the external penetration test has not run, and most connectors still await a real-account check. Pending owner input: the security contact (`SECURITY.md`), the Cursor live test (Phase 11), a GitHub organization with Copilot seats (Phase 6), and the launch items in `docs/operations/release-checklist.md`.
+**Status:** All 13 phases are approved. Phase 13 (production readiness) approved 2026-12-10: the production configuration, hardening and runbooks are in the repository and pass every automated check, but **Cairn is not deployed anywhere** (neither production, staging nor the public demo in `docs/operations/demo-deployment.md`), the external penetration test has not run, and no connector is validated on a real account yet: all are labelled Beta, including OpenAI and Anthropic, whose real accounts had $0 spend. Pending owner input: the security contact (`SECURITY.md`), the Cursor live test (Phase 11), a GitHub organization with Copilot seats (Phase 6), and the launch items in `docs/operations/release-checklist.md`.
 
 ## Build progress
 
@@ -15,7 +15,7 @@ Cairn is built in 13 phases. Each one ends with tests and an approval gate (`doc
 | 2. Setup | Monorepo, Docker Compose, Alembic, CI, health checks | ✅ Approved |
 | 3. Auth & orgs | Sign-in, organizations, roles, directory, row-level security, audit log | ✅ Approved |
 | 4. Design system & dashboard | Tokens, themes, components, chart kit, app shell, ⌘K, Overview on demo data, marketing homepage | ✅ Approved |
-| 5. Visibility + ingestion | Credential vault, OpenAI + Anthropic connectors, scheduled syncs, reconciliation, attribution rules, Visibility, Asset Graph, Integration Health | ✅ Approved (real accounts connected and reconciled; both had $0 spend) |
+| 5. Visibility + ingestion | Credential vault, OpenAI + Anthropic connectors, scheduled syncs, reconciliation, attribution rules, Visibility, Asset Graph, Integration Health | ✅ Approved (real accounts connected and reconciled, but both had $0 spend, so both are labelled Beta until a month of non-zero spend reconciles within ±0.5%) |
 | 6. Adoption | GitHub Copilot connector (seats + daily usage reports), active users, idle seats, adoption by department, feature, editor and model adoption, identity links | ✅ Approved (real-account check pending: tested against a GitHub-shaped fake; needs a pilot org with Copilot seats) |
 | 7. Cost | Cost explorer and breakdowns, token split, change explanation, month-end forecast with backtest, anomalies, budgets, alerts (in-app + email), CSV export, manual and CSV subscriptions | ✅ Approved |
 | 8. ROI | Measured unit costs (per 1M tokens, per seat, per active user), versioned and audited assumptions, estimated value and break-even minutes, always labelled EST | ✅ Approved |

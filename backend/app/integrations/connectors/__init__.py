@@ -23,11 +23,13 @@ PROVIDER_NAMES = {
     "google_vertex": "Google Vertex AI",
     "google_workspace": "Google Workspace",
 }
-# "available": tested live against a real account. "beta": built from the provider's current
-# docs and tested against faithful fakes only; the UI says so until a live test passes.
+# "available": validated on a real account (docs/integrations/validation.md): a month of
+# non-zero spend reconciles within 0.5%, or seats / directory match the provider's console.
+# "beta": everything else; the UI says so until that check passes.
 PROVIDER_STATUS = {
-    "openai": "available",
-    "anthropic": "available",
+    # Connected to real accounts in Phase 5, but those had $0 spend, so the 0.5% check is open.
+    "openai": "beta",
+    "anthropic": "beta",
     "github_copilot": "beta",  # the live check against a real organization is still pending
     "cursor": "beta",
     "azure_openai": "beta",

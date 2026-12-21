@@ -69,8 +69,9 @@ provider.
 6. **No multi-factor authentication of our own.** Sign-in is delegated to WorkOS, so MFA
    and SSO policies are the customer's identity provider's. An account that signs in with an
    emailed code (Magic Auth) is only as safe as its mailbox.
-7. **Beta connectors** (GitHub Copilot, Cursor, Azure OpenAI, AWS Bedrock, Google) have not been tested
-   against real accounts; their handling of unexpected responses is tested only against
+7. **Beta connectors** (all of them for now: OpenAI and Anthropic were connected to real
+   accounts with $0 spend; GitHub Copilot, Cursor, Azure OpenAI, AWS Bedrock and Google have not
+   been tested against real accounts at all); their handling of unexpected responses is tested only against
    fakes.
 8. **Master key rotation.** There is no in-place re-encryption of stored provider
    credentials under a new `CREDENTIALS_MASTER_KEY`; rotating it means customers reconnect

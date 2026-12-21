@@ -316,7 +316,7 @@ const PROVIDER_ORDER: Provider[] = [
 
 function BetaChip() {
   return (
-    <Chip title="Built from the provider's current documentation and tested against faithful fakes, but not yet against a real account.">
+    <Chip title="Built from the provider's current documentation and tested against faithful fakes. Its totals have not yet been checked against a real account's billed spend.">
       Beta
     </Chip>
   );
@@ -398,7 +398,7 @@ function ConnectForm({ onDone, onCancel }: { onDone: () => void; onCancel?: () =
       </div>
       {info?.status === "beta" && (
         <Banner kind="info">
-          Beta: not yet tested on a real account. Cairn built this connector from {help.name}'s
+          Beta: not yet validated on a real account. Cairn built this connector from {help.name}'s
           current documentation. If something looks wrong after the first sync, check it against{" "}
           {help.name}'s own console before relying on it.
         </Banner>

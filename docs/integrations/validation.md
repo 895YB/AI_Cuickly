@@ -11,14 +11,17 @@ Two kinds of evidence, never mixed:
 
 A connector is labelled *Available* in the product (`PROVIDER_STATUS` in
 `backend/app/integrations/connectors/__init__.py`) only after the real-account check in the
-last section passes. Everything else is *Beta: not yet tested on a real account*.
+last section passes, including a month of non-zero spend that reconciles within ±0.5% for
+spend connectors. Everything else is *Beta: not yet validated on a real account*. A connection
+to a real account that only reconciled $0 does not count.
 
-Status as of Phase 13 (2026-12-10):
+Status as of 2026-12-21 (OpenAI and Anthropic moved from Available to Beta on that date,
+because their real accounts had $0 spend):
 
 | Connector | Label | Real-account evidence | What remains |
 |---|---|---|---|
-| OpenAI | Available | Connected to a real organization (Phase 5): Admin key validated, sync ran, reconciliation recorded. That account had **$0** spend. | Reconcile a month with non-zero spend within ±0.5%. |
-| Anthropic | Available | Same as OpenAI (Phase 5); **$0** spend. | Reconcile a month with non-zero spend within ±0.5%. |
+| OpenAI | Beta | Connected to a real organization (Phase 5): Admin key validated, sync ran, reconciliation recorded. That account had **$0** spend. | Reconcile a month with non-zero spend within ±0.5%. |
+| Anthropic | Beta | Same as OpenAI (Phase 5); **$0** spend. | Reconcile a month with non-zero spend within ±0.5%. |
 | GitHub Copilot | Beta | None (fakes only). | Pilot org: seats match GitHub billing; idle seats match last-activity dates. |
 | Cursor | Beta | None yet; the owner has a team available. | Seat count matches the Cursor dashboard; a month's on-demand spend matches the invoice within 0.5%. |
 | Azure OpenAI | Beta | None (no account available). | As below. |

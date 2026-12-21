@@ -41,11 +41,11 @@ describe("homepage", () => {
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
     expect(html).toContain("DEMO");
     expect(html).not.toMatch(/₹|INR|lakh|crore/i);
-    // Only connectors tested against a real account are claimed as available (Phase 5:
-    // OpenAI and Anthropic). Everything else is Beta or Planned.
-    expect(html.match(/>Available</g)).toHaveLength(2);
-    expect(html).toMatch(/>OpenAI(?:<\/span>)*<span[^>]*>Available</);
-    expect(html).toMatch(/>Anthropic(?:<\/span>)*<span[^>]*>Available</);
+    // Only connectors validated on a real account are claimed as available. None is yet:
+    // OpenAI and Anthropic reconciled only $0 of spend. Everything is Beta or Planned.
+    expect(html).not.toMatch(/>Available</);
+    expect(html).toMatch(/>OpenAI(?:<\/span>)*<span[^>]*>Beta</);
+    expect(html).toMatch(/>Anthropic(?:<\/span>)*<span[^>]*>Beta</);
     expect(html).toMatch(/>Cursor(?:<\/span>)*<span[^>]*>Beta</);
   });
 
