@@ -26,7 +26,9 @@ provider.
 1. Browser → web app (nginx, static files) and API (`/api/v1`).
 2. API → Postgres (row-level security as the last line), Redis (rate limits, locks, queue).
 3. Worker → provider APIs (outbound only, with the customer's credential).
-4. Sign-in: WorkOS (production) → API callback.
+4. Sign-in: WorkOS (production) → API callback. With Magic Auth, WorkOS emails a six-digit
+   code (10 minutes, single use) and checks it; Cairn stores no codes, and the callback
+   refuses any account whose email is not verified.
 
 ## Threats and mitigations
 
@@ -65,7 +67,8 @@ provider.
 5. **Rate limits fail open.** If Redis is down, limits are not enforced (the API keeps
    working). This is deliberate; Redis health is monitored through `/readyz`.
 6. **No multi-factor authentication of our own.** Sign-in is delegated to WorkOS, so MFA
-   and SSO policies are the customer's identity provider's.
+   and SSO policies are the customer's identity provider's. An account that signs in with an
+   emailed code (Magic Auth) is only as safe as its mailbox.
 7. **Beta connectors** (GitHub Copilot, Cursor, Azure OpenAI, AWS Bedrock, Google) have not been tested
    against real accounts; their handling of unexpected responses is tested only against
    fakes.

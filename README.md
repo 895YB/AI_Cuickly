@@ -3,7 +3,7 @@
 > *Know what every AI dollar buys.* One attributed, explainable USD ledger of spend across AI providers, models, seats and teams.
 > "Cairn" is a working codename (see `docs/phase-1/01-product-strategy.md` §9).
 
-**Status:** All 13 phases are approved. Phase 13 (production readiness) approved 2026-12-10: the production configuration, hardening and runbooks are in the repository and pass every automated check, but **Cairn is not deployed anywhere**, the external penetration test has not run, and most connectors still await a real-account check. Pending owner input: the security contact (`SECURITY.md`), the Cursor live test (Phase 11), a GitHub organization with Copilot seats (Phase 6), and the launch items in `docs/operations/release-checklist.md`.
+**Status:** All 13 phases are approved. Phase 13 (production readiness) approved 2026-12-10: the production configuration, hardening and runbooks are in the repository and pass every automated check, but **Cairn is not deployed anywhere** (neither production, staging nor the public demo in `docs/operations/demo-deployment.md`), the external penetration test has not run, and most connectors still await a real-account check. Pending owner input: the security contact (`SECURITY.md`), the Cursor live test (Phase 11), a GitHub organization with Copilot seats (Phase 6), and the launch items in `docs/operations/release-checklist.md`.
 
 ## Build progress
 
